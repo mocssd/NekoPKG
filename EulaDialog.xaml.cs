@@ -1,3 +1,4 @@
+// NekoPKG · Copyright (c) 2026 mocssd · CC BY-NC 4.0 · https://github.com/mocssd/NekoPKG
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Input;
@@ -19,7 +20,7 @@ public partial class EulaDialog : Window
         TxtTerms.Text = Eula.TermsText;
         TxtTerms.CaretIndex = 0;
         TxtTerms.ScrollToHome();
-        TxtEulaVersion.Text = $"许可版本 v{Eula.Version}";
+        TxtEulaVersion.Text = $"许可版本 v{Eula.Version} · © 2026 {AppInfo.Author} · {AppInfo.LicenseName}";
 
         if (_reviewMode)
         {

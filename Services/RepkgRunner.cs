@@ -1,3 +1,4 @@
+// NekoPKG · Copyright (c) 2026 mocssd · CC BY-NC 4.0 · https://github.com/mocssd/NekoPKG
 using System.Diagnostics;
 using System.IO;
 using System.Text;
@@ -40,16 +41,6 @@ public static class RepkgRunner
             Path.Combine(baseDir, "RePKG.exe"),
             Path.Combine(baseDir, "repkg.exe")
         };
-        // 开发时源码目录的上级可能放着原版工具目录：仅作为兜底查找，不会修改其内容
-        try
-        {
-            var parent = Directory.GetParent(baseDir.TrimEnd(Path.DirectorySeparatorChar));
-            for (int i = 0; i < 3 && parent != null; i++, parent = parent.Parent)
-            {
-                candidates.Add(Path.Combine(parent.FullName, "RePKG-GUI_v1.0.1", "RePKG.exe"));
-            }
-        }
-        catch { }
 
         foreach (var c in candidates)
         {

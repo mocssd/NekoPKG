@@ -1,0 +1,19 @@
+# 统一换行规范，避免 Windows/Linux 协作时产生无意义 diff
+* text=auto eol=lf
+*.cs text eol=lf
+*.xaml text eol=lf
+*.csproj text eol=lf
+*.md text eol=lf
+*.py text eol=lf
+NOTICE text eol=lf
+.gitignore text eol=lf
+.gitattributes text eol=lf
+SHA256SUMS text eol=lf
+
+# LICENSE 必须与作者提供的 CC BY-NC 4.0 原文逐字节一致，禁止 Git 转换换行
+LICENSE -text
+
+# 明确二进制文件，禁止文本转换/合并
+*.png binary
+*.ico binary
+*.exe binary

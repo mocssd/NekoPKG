@@ -1,3 +1,4 @@
+// NekoPKG · Copyright (c) 2026 mocssd · CC BY-NC 4.0 · https://github.com/mocssd/NekoPKG
 using System.IO;
 using System.Text.Json;
 
@@ -22,6 +23,12 @@ public sealed class AppSettings
 
     /// <summary>同意使用许可的时间（本地时间字符串）。</summary>
     public string EulaAcceptedAt { get; set; } = "";
+
+    /// <summary>主题模式：Auto（按时间自动）/ Light / Dark。</summary>
+    public string ThemeMode { get; set; } = "Auto";
+
+    /// <summary>上一次显示的猫娘气泡台词索引，用于避免每次启动重复。</summary>
+    public int LastNekoLineIndex { get; set; } = -1;
 
     public bool HasAcceptedEula(string version)
         => string.Equals(EulaAcceptedVersion, version, StringComparison.OrdinalIgnoreCase);
@@ -51,6 +58,9 @@ public sealed class AppSettings
                         loaded.OutputDirectory = new AppSettings().OutputDirectory;
                     if (loaded.WindowWidth < 1000) loaded.WindowWidth = 1240;
                     if (loaded.WindowHeight < 640) loaded.WindowHeight = 820;
+                    loaded.ThemeMode = ThemeManager.ToSettingValue(ThemeManager.ParseMode(loaded.ThemeMode));
+                    if (loaded.LastNekoLineIndex < -1 || loaded.LastNekoLineIndex >= NekoLines.Lines.Length)
+                        loaded.LastNekoLineIndex = -1;
                     return loaded;
                 }
             }

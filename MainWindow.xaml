@@ -1,3 +1,4 @@
+<!-- NekoPKG · Copyright (c) 2026 mocssd · CC BY-NC 4.0 · https://github.com/mocssd/NekoPKG -->
 <Window x:Class="NekoPKG.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -7,7 +8,7 @@
         Width="1240" Height="820" MinWidth="1020" MinHeight="680"
         WindowStartupLocation="CenterScreen"
         WindowStyle="None" ResizeMode="CanResize"
-        Background="#FAF5FF"
+        Background="{DynamicResource WindowBackgroundBrush}"
         FontFamily="Microsoft YaHei UI"
         TextOptions.TextFormattingMode="Display"
         UseLayoutRounding="True" SnapsToDevicePixels="True"
@@ -21,15 +22,8 @@
                             UseAeroCaptionButtons="False"/>
     </shell:WindowChrome.WindowChrome>
 
-    <Grid>
-        <!-- 背景渐变 -->
-        <Grid.Background>
-            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                <GradientStop Color="#FBF6FF" Offset="0"/>
-                <GradientStop Color="#F5EBFF" Offset="0.55"/>
-                <GradientStop Color="#EBF6FF" Offset="1"/>
-            </LinearGradientBrush>
-        </Grid.Background>
+    <Grid Background="{DynamicResource WindowBackgroundBrush}">
+        <!-- 背景渐变由 WindowBackgroundBrush 提供（浅色/深色自动切换） -->
 
         <!-- 装饰光斑 -->
         <Canvas IsHitTestVisible="False" ClipToBounds="True">
@@ -59,7 +53,7 @@
             </Grid.ColumnDefinitions>
 
             <!-- ===== 侧边栏 ===== -->
-            <Border Grid.Column="0" Background="#C9FFFFFF" BorderBrush="#E9DDF8" BorderThickness="0,0,1,0" Padding="16,14,16,16">
+            <Border Grid.Column="0" Background="{DynamicResource SidebarBackgroundBrush}" BorderBrush="{DynamicResource SidebarBorderBrush}" BorderThickness="0,0,1,0" Padding="16,14,16,16">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
@@ -73,8 +67,8 @@
                     <StackPanel Grid.Row="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="2,4,0,0">
                         <Image Source="pack://application:,,,/Assets/app_icon.png" Width="42" Height="42" Stretch="Uniform"/>
                         <StackPanel Margin="9,0,0,0" VerticalAlignment="Center">
-                            <TextBlock Text="NekoPKG" FontSize="18" FontWeight="Bold" Foreground="#3B1E6E"/>
-                            <TextBlock Text="猫娘壁纸工坊" FontSize="10.5" Foreground="{StaticResource Muted}" Margin="0,1,0,0"/>
+                            <TextBlock Text="NekoPKG" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource LogoTextBrush}"/>
+                            <TextBlock Text="猫娘壁纸工坊" FontSize="10.5" Foreground="{DynamicResource Muted}" Margin="0,1,0,0"/>
                         </StackPanel>
                     </StackPanel>
 
@@ -111,27 +105,31 @@
                     </StackPanel>
 
                     <!-- 猫娘吉祥物卡片 -->
-                    <Border Grid.Row="3" Height="198" CornerRadius="20" Background="{StaticResource MascotCardGradient}" ClipToBounds="True">
+                    <Border Grid.Row="3" Height="198" CornerRadius="20" Background="{DynamicResource MascotCardGradient}" ClipToBounds="True">
                         <Grid>
                             <Image Source="pack://application:,,,/Assets/neko_mascot.png" Width="170" Height="170"
                                    Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,-6"/>
                             <Border HorizontalAlignment="Left" VerticalAlignment="Top" Margin="10,10,0,0"
-                                    Background="#F2FFFFFF" CornerRadius="10" Padding="9,4">
-                                <TextBlock Text="喵～都帮你找好啦" FontSize="10.5" FontWeight="SemiBold" Foreground="{StaticResource PrimaryDark}"/>
+                                    Background="{DynamicResource MascotBubbleBackgroundBrush}" CornerRadius="10" Padding="9,4">
+                                <TextBlock x:Name="TxtMascotBubble" Text="喵～都帮你找好啦" FontSize="10.5" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource MascotBubbleForegroundBrush}" TextWrapping="Wrap" MaxWidth="150"/>
                             </Border>
                         </Grid>
                     </Border>
 
                     <!-- 状态卡片 -->
-                    <Border Grid.Row="4" Background="White" CornerRadius="16" BorderBrush="{StaticResource Line}" BorderThickness="1" Padding="12,10" Margin="0,10,0,0">
+                    <Border Grid.Row="4" Background="{DynamicResource CardBackgroundBrush}" CornerRadius="16" BorderBrush="{DynamicResource Line}" BorderThickness="1" Padding="12,10" Margin="0,10,0,0">
                         <StackPanel>
                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                <Ellipse x:Name="SideStatusDot" Width="8" Height="8" Fill="#22C55E" VerticalAlignment="Center"/>
-                                <TextBlock x:Name="TxtSideStatus" Text="检测中…" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource Ink}" Margin="7,0,0,0"/>
+                                <Ellipse x:Name="SideStatusDot" Width="8" Height="8" Fill="{DynamicResource StatusSuccessBrush}" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="TxtSideStatus" Text="检测中…" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Ink}" Margin="7,0,0,0"/>
                                 <Button x:Name="BtnSideRescan" Style="{StaticResource GhostButton}" Content="刷新" FontSize="11" Padding="7,3" Margin="6,0,0,0" Click="Rescan_Click"/>
                             </StackPanel>
-                            <TextBlock x:Name="TxtSideSteam" Text="Steam：检测中" FontSize="10.8" Foreground="{StaticResource Muted}" Margin="0,7,0,0" TextTrimming="CharacterEllipsis"/>
-                            <TextBlock x:Name="TxtSideStats" Text="正在读取壁纸列表…" FontSize="10.8" Foreground="{StaticResource Muted}" Margin="0,3,0,0" TextTrimming="CharacterEllipsis"/>
+                            <TextBlock x:Name="TxtSideSteam" Text="Steam：检测中" FontSize="10.8" Foreground="{DynamicResource Muted}" Margin="0,7,0,0" TextTrimming="CharacterEllipsis"/>
+                            <TextBlock x:Name="TxtSideStats" Text="正在读取壁纸列表…" FontSize="10.8" Foreground="{DynamicResource Muted}" Margin="0,3,0,0" TextTrimming="CharacterEllipsis"/>
+                            <TextBlock FontSize="9.5" Foreground="{DynamicResource Muted}" Margin="0,7,0,0" TextTrimming="CharacterEllipsis"
+                                       Text="© 2026 mocssd · 非商业许可"
+                                       ToolTip="NekoPKG v1.1.0 · CC BY-NC 4.0 · https://github.com/mocssd/NekoPKG"/>
                         </StackPanel>
                     </Border>
                 </Grid>
@@ -146,7 +144,7 @@
 
                 <!-- 顶栏 -->
                 <Grid Grid.Row="0">
-                    <TextBlock x:Name="TxtBreadcrumb" Text="NekoPKG  /  壁纸库" FontSize="11.5" Foreground="{StaticResource Muted}"
+                    <TextBlock x:Name="TxtBreadcrumb" Text="NekoPKG  /  壁纸库" FontSize="11.5" Foreground="{DynamicResource Muted}"
                                VerticalAlignment="Center" Margin="28,0,0,2"/>
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,10,10,0"
                                 shell:WindowChrome.IsHitTestVisibleInChrome="True">
@@ -170,7 +168,7 @@
                         </Grid.RowDefinitions>
 
                         <!-- 顶部横幅 -->
-                        <Border Grid.Row="0" CornerRadius="24" Background="{StaticResource HeroGradient}" ClipToBounds="False">
+                        <Border Grid.Row="0" CornerRadius="24" Background="{DynamicResource HeroGradient}" ClipToBounds="False">
                             <Border.Effect>
                                 <DropShadowEffect BlurRadius="26" ShadowDepth="6" Direction="270" Opacity="0.18" Color="#7C3AED"/>
                             </Border.Effect>
@@ -190,7 +188,7 @@
                                 </Border>
                                 <StackPanel VerticalAlignment="Center" Margin="28,0,28,0" HorizontalAlignment="Left">
                                     <Border Background="#33FFFFFF" CornerRadius="9" Padding="10,4" HorizontalAlignment="Left">
-                                        <TextBlock Text="全新检测内核 · 不依赖旧注册表键 · 猫娘立绘由 AI 生成" FontSize="10.5" Foreground="White"/>
+                                        <TextBlock Text="全新检测内核 · 不依赖旧注册表键 · 本地离线运行 · 仅更新时联网" FontSize="10.5" Foreground="White"/>
                                     </Border>
                                     <TextBlock Text="喵～今天想解包哪张壁纸？" FontSize="25" FontWeight="Bold" Foreground="White" Margin="0,8,0,0"/>
                                     <TextBlock Text="自动识别 Steam 库与 Wallpaper Engine 创意工坊，一键把场景壁纸变成图片" FontSize="12.5" Foreground="#F4EAFF" Margin="0,4,0,0"/>
@@ -220,27 +218,27 @@
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
                             <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-                                <TextBlock Text="壁纸库" FontSize="18" FontWeight="Bold" Foreground="{StaticResource Ink}"/>
-                                <TextBlock x:Name="TxtCount" Text="0 张" FontSize="11.5" Foreground="{StaticResource Muted}" VerticalAlignment="Bottom" Margin="10,0,0,3"/>
+                                <TextBlock Text="壁纸库" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource Ink}"/>
+                                <TextBlock x:Name="TxtCount" Text="0 张" FontSize="11.5" Foreground="{DynamicResource Muted}" VerticalAlignment="Bottom" Margin="10,0,0,3"/>
                             </StackPanel>
 
-                            <Border Grid.Column="2" Width="252" Height="38" CornerRadius="19" Background="White" BorderBrush="{StaticResource LineStrong}" BorderThickness="1" VerticalAlignment="Center">
+                            <Border Grid.Column="2" Width="252" Height="38" CornerRadius="19" Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource LineStrong}" BorderThickness="1" VerticalAlignment="Center">
                                 <Grid>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="Auto"/>
                                         <ColumnDefinition Width="*"/>
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0" Text="&#xE721;" FontFamily="Segoe MDL2 Assets" FontSize="13" Foreground="{StaticResource Muted}" Margin="13,0,7,0" VerticalAlignment="Center"/>
+                                    <TextBlock Grid.Column="0" Text="&#xE721;" FontFamily="Segoe MDL2 Assets" FontSize="13" Foreground="{DynamicResource Muted}" Margin="13,0,7,0" VerticalAlignment="Center"/>
                                     <Grid Grid.Column="1" Margin="0,0,12,0">
                                         <TextBox x:Name="TxtSearch" Style="{StaticResource SearchBox}" TextChanged="Search_TextChanged"/>
-                                        <TextBlock x:Name="SearchPlaceholder" Text="搜索标题 / 类型 / ID…" FontSize="12.5" Foreground="#A797C2" VerticalAlignment="Center" IsHitTestVisible="False"/>
+                                        <TextBlock x:Name="SearchPlaceholder" Text="搜索标题 / 类型 / ID…" FontSize="12.5" Foreground="{DynamicResource PlaceholderTextBrush}" VerticalAlignment="Center" IsHitTestVisible="False"/>
                                     </Grid>
                                 </Grid>
                             </Border>
 
                             <Button Grid.Column="3" Width="38" Height="38" Margin="8,0,0,0" Style="{StaticResource SecondaryButton}" Padding="0"
                                     ToolTip="重新扫描" Click="Rescan_Click" VerticalAlignment="Center">
-                                <TextBlock Text="&#xE72C;" FontFamily="Segoe MDL2 Assets" FontSize="13" Foreground="{StaticResource PrimaryDark}"/>
+                                <TextBlock Text="&#xE72C;" FontFamily="Segoe MDL2 Assets" FontSize="13" Foreground="{DynamicResource PrimaryDark}"/>
                             </Button>
 
                             <Button Grid.Column="4" x:Name="BtnExtractAll" Style="{StaticResource SecondaryButton}" Content="全部提取（场景）"
@@ -278,7 +276,7 @@
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
                                             <Border x:Name="Card" Width="224" Height="214" Margin="0,0,12,14"
-                                                    CornerRadius="18" Background="White" Cursor="Hand"
+                                                    CornerRadius="18" Background="{DynamicResource CardBackgroundBrush}" Cursor="Hand"
                                                     RenderTransformOrigin="0.5,0.5"
                                                     MouseLeftButtonUp="Card_MouseLeftButtonUp">
                                                 <Border.RenderTransform>
@@ -289,14 +287,14 @@
                                                 </Border.Effect>
                                                 <Border.Style>
                                                     <Style TargetType="Border">
-                                                        <Setter Property="BorderBrush" Value="#EFE7FC"/>
+                                                        <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
                                                         <Setter Property="BorderThickness" Value="1"/>
                                                         <Style.Triggers>
                                                             <Trigger Property="IsMouseOver" Value="True">
-                                                                <Setter Property="BorderBrush" Value="#B79CFF"/>
+                                                                <Setter Property="BorderBrush" Value="{DynamicResource CardHoverBorderBrush}"/>
                                                             </Trigger>
                                                             <DataTrigger Binding="{Binding IsSelected}" Value="True">
-                                                                <Setter Property="BorderBrush" Value="#7C3AED"/>
+                                                                <Setter Property="BorderBrush" Value="{DynamicResource SelectedBorderBrush}"/>
                                                                 <Setter Property="BorderThickness" Value="2"/>
                                                             </DataTrigger>
                                                             <EventTrigger RoutedEvent="MouseEnter">
@@ -333,7 +331,7 @@
                                                         <TextBlock Text="{Binding TypeLabel}" Foreground="White" FontSize="11" FontWeight="SemiBold"/>
                                                     </Border>
                                                     <Border Grid.Row="0" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="10"
-                                                            Width="24" Height="24" CornerRadius="12" Background="#7C3AED"
+                                                            Width="24" Height="24" CornerRadius="12" Background="{DynamicResource SelectedBorderBrush}"
                                                             Visibility="{Binding IsSelected, Converter={StaticResource BoolToVis}}">
                                                         <TextBlock Text="&#xE73E;" FontFamily="Segoe MDL2 Assets" FontSize="11" Foreground="White"
                                                                    HorizontalAlignment="Center" VerticalAlignment="Center"/>
@@ -343,9 +341,9 @@
                                                         <TextBlock Text="{Binding Source}" Foreground="White" FontSize="10.5"/>
                                                     </Border>
                                                     <StackPanel Grid.Row="1" Margin="12,8,12,6">
-                                                        <TextBlock Text="{Binding Title}" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource Ink}"
+                                                        <TextBlock Text="{Binding Title}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource Ink}"
                                                                    TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="37" LineHeight="18"/>
-                                                        <TextBlock Text="{Binding Subtitle}" FontSize="10.5" Foreground="{StaticResource Muted}" Margin="0,4,0,0"
+                                                        <TextBlock Text="{Binding Subtitle}" FontSize="10.5" Foreground="{DynamicResource Muted}" Margin="0,4,0,0"
                                                                    TextTrimming="CharacterEllipsis"/>
                                                     </StackPanel>
                                                 </Grid>
@@ -358,8 +356,8 @@
                             <!-- 空状态 -->
                             <StackPanel x:Name="EmptyState" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,0,0,30">
                                 <Image Source="pack://application:,,,/Assets/neko_search.png" Width="190" Height="190" Stretch="Uniform"/>
-                                <TextBlock x:Name="TxtEmptyTitle" Text="没有找到壁纸" FontSize="16" FontWeight="Bold" Foreground="{StaticResource Ink}" HorizontalAlignment="Center" Margin="0,10,0,0"/>
-                                <TextBlock x:Name="TxtEmptySub" Text="可以点下面的按钮重新扫描，或到「设置与诊断」手动指定目录。" FontSize="12" Foreground="{StaticResource Muted}"
+                                <TextBlock x:Name="TxtEmptyTitle" Text="没有找到壁纸" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource Ink}" HorizontalAlignment="Center" Margin="0,10,0,0"/>
+                                <TextBlock x:Name="TxtEmptySub" Text="可以点下面的按钮重新扫描，或到「设置与诊断」手动指定目录。" FontSize="12" Foreground="{DynamicResource Muted}"
                                            HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="380" Margin="0,6,0,0"/>
                                 <Button x:Name="BtnEmptyRescan" Style="{StaticResource PrimaryButton}" Content="重新扫描" HorizontalAlignment="Center" Margin="0,14,0,0" Click="Rescan_Click"/>
                             </StackPanel>
@@ -371,7 +369,7 @@
                                 <StackPanel x:Name="NoSelectionPanel" Orientation="Horizontal" VerticalAlignment="Center">
                                     <Image Source="pack://application:,,,/Assets/neko_box.png" Width="46" Height="46" Stretch="Uniform"/>
                                     <TextBlock Text="点选一张壁纸吧，喵～ 场景类型（.pkg）支持一键提取图片，也能导入壁纸编辑器。" FontSize="12.5"
-                                               Foreground="{StaticResource InkSoft}" VerticalAlignment="Center" Margin="10,0,0,0" TextWrapping="Wrap"/>
+                                               Foreground="{DynamicResource InkSoft}" VerticalAlignment="Center" Margin="10,0,0,0" TextWrapping="Wrap"/>
                                 </StackPanel>
 
                                 <Grid x:Name="SelectedPanel" Visibility="Collapsed">
@@ -386,11 +384,11 @@
                                         </Border.Background>
                                     </Border>
                                     <StackPanel Grid.Column="1" Margin="14,0,12,0" VerticalAlignment="Center">
-                                        <TextBlock x:Name="TxtSelTitle" Text="" FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource Ink}" TextTrimming="CharacterEllipsis"/>
-                                        <TextBlock x:Name="TxtSelMeta" Text="" FontSize="11.5" Foreground="{StaticResource Muted}" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock x:Name="TxtSelTitle" Text="" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource Ink}" TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock x:Name="TxtSelMeta" Text="" FontSize="11.5" Foreground="{DynamicResource Muted}" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
                                         <StackPanel Orientation="Horizontal" Margin="0,5,0,0">
-                                            <TextBlock Text="输出到" FontSize="11" Foreground="{StaticResource Muted}" VerticalAlignment="Center"/>
-                                            <TextBlock x:Name="TxtActionOut" Text="" FontSize="11" Foreground="{StaticResource InkSoft}" Margin="6,0,0,0"
+                                            <TextBlock Text="输出到" FontSize="11" Foreground="{DynamicResource Muted}" VerticalAlignment="Center"/>
+                                            <TextBlock x:Name="TxtActionOut" Text="" FontSize="11" Foreground="{DynamicResource InkSoft}" Margin="6,0,0,0"
                                                        MaxWidth="250" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
                                             <Button Style="{StaticResource GhostButton}" Content="更改" FontSize="11" Padding="7,2" Margin="4,0,0,0" Click="BrowseOutput_Click"/>
                                         </StackPanel>
@@ -405,16 +403,16 @@
                         </Border>
 
                         <!-- 忙碌遮罩（扫描 / 提取） -->
-                        <Border x:Name="BusyOverlay" Grid.RowSpan="5" Background="#D9FAF5FF" CornerRadius="20" Visibility="Collapsed" Panel.ZIndex="30">
+                        <Border x:Name="BusyOverlay" Grid.RowSpan="5" Background="{DynamicResource BusyOverlayBrush}" CornerRadius="20" Visibility="Collapsed" Panel.ZIndex="30">
                             <Border Style="{StaticResource CardBorder}" Width="430" Padding="26,20" HorizontalAlignment="Center" VerticalAlignment="Center" CornerRadius="24">
                                 <StackPanel HorizontalAlignment="Center">
                                     <Image Source="pack://application:,,,/Assets/neko_box.png" Width="160" Height="160" Stretch="Uniform"/>
-                                    <TextBlock x:Name="TxtBusyTitle" Text="正在扫描壁纸库…" FontSize="16" FontWeight="Bold" Foreground="{StaticResource Ink}" HorizontalAlignment="Center" Margin="0,6,0,0"/>
-                                    <TextBlock x:Name="TxtBusySub" Text="自动识别 Steam 库与 Wallpaper Engine 创意工坊" FontSize="12" Foreground="{StaticResource Muted}" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" Margin="0,5,0,0"/>
+                                    <TextBlock x:Name="TxtBusyTitle" Text="正在扫描壁纸库…" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource Ink}" HorizontalAlignment="Center" Margin="0,6,0,0"/>
+                                    <TextBlock x:Name="TxtBusySub" Text="自动识别 Steam 库与 Wallpaper Engine 创意工坊" FontSize="12" Foreground="{DynamicResource Muted}" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" Margin="0,5,0,0"/>
 
                                     <!-- 扫描动画条 -->
-                                    <Border x:Name="ScanTrack" Width="240" Height="7" CornerRadius="4" Background="#EDE4FB" ClipToBounds="True" Margin="0,16,0,4" HorizontalAlignment="Center">
-                                        <Border x:Name="ScanIndicator" Width="96" Height="7" CornerRadius="4" Background="{StaticResource PrimaryGradient}" HorizontalAlignment="Left">
+                                    <Border x:Name="ScanTrack" Width="240" Height="7" CornerRadius="4" Background="{DynamicResource ProgressTrackBrush}" ClipToBounds="True" Margin="0,16,0,4" HorizontalAlignment="Center">
+                                        <Border x:Name="ScanIndicator" Width="96" Height="7" CornerRadius="4" Background="{DynamicResource PrimaryGradient}" HorizontalAlignment="Left">
                                             <Border.RenderTransform>
                                                 <TranslateTransform x:Name="ScanIndicatorTransform" X="-100"/>
                                             </Border.RenderTransform>
@@ -423,7 +421,7 @@
 
                                     <ProgressBar x:Name="ExtractProgress" Style="{StaticResource SlimProgress}" Width="300" Height="8" Maximum="100" Value="0" Margin="0,16,0,4" Visibility="Collapsed"/>
 
-                                    <TextBlock x:Name="TxtBusyLog" Text="" FontSize="11" Foreground="{StaticResource Muted}" HorizontalAlignment="Center" MaxWidth="360" TextTrimming="CharacterEllipsis" Margin="0,6,0,0" Visibility="Collapsed"/>
+                                    <TextBlock x:Name="TxtBusyLog" Text="" FontSize="11" Foreground="{DynamicResource Muted}" HorizontalAlignment="Center" MaxWidth="360" TextTrimming="CharacterEllipsis" Margin="0,6,0,0" Visibility="Collapsed"/>
                                     <Button x:Name="BtnCancelExtract" Style="{StaticResource GhostButton}" Content="取消提取" Margin="0,10,0,0" HorizontalAlignment="Center" Visibility="Collapsed" Click="CancelExtract_Click"/>
                                 </StackPanel>
                             </Border>
@@ -437,8 +435,8 @@
                             <RowDefinition Height="*"/>
                         </Grid.RowDefinitions>
                         <StackPanel Grid.Row="0">
-                            <TextBlock Text="PKG / MPKG 手动提取" FontSize="22" FontWeight="Bold" Foreground="{StaticResource Ink}"/>
-                            <TextBlock Text="手里有 .pkg 或 .mpkg 文件？直接丢进来解包，完全不依赖 Steam 检测。" FontSize="12.5" Foreground="{StaticResource Muted}" Margin="0,4,0,0"/>
+                            <TextBlock Text="PKG / MPKG 手动提取" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource Ink}"/>
+                            <TextBlock Text="手里有 .pkg 或 .mpkg 文件？直接丢进来解包，完全不依赖 Steam 检测。" FontSize="12.5" Foreground="{DynamicResource Muted}" Margin="0,4,0,0"/>
                         </StackPanel>
 
                         <Grid Grid.Row="1" Margin="0,16,0,0">
@@ -450,16 +448,16 @@
                             <ScrollViewer Grid.Column="0" VerticalScrollBarVisibility="Auto" Margin="0,0,4,0">
                                 <StackPanel>
                                     <!-- 拖放区 -->
-                                    <Border x:Name="PkgDropZone" Height="168" CornerRadius="20" Background="White" Cursor="Hand"
+                                    <Border x:Name="PkgDropZone" Height="168" CornerRadius="20" Background="{DynamicResource CardBackgroundBrush}" Cursor="Hand"
                                             MouseLeftButtonUp="PkgDropZone_Click" AllowDrop="True" DragOver="PkgDropZone_DragOver" Drop="PkgDropZone_Drop">
                                         <Grid>
-                                            <Rectangle RadiusX="20" RadiusY="20" Stroke="#C4B5FD" StrokeThickness="1.6" StrokeDashArray="5 3" Fill="Transparent" IsHitTestVisible="False"/>
+                                            <Rectangle RadiusX="20" RadiusY="20" Stroke="{DynamicResource DropZoneStrokeBrush}" StrokeThickness="1.6" StrokeDashArray="5 3" Fill="Transparent" IsHitTestVisible="False"/>
                                             <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Margin="20,0">
-                                                <Border Width="46" Height="46" CornerRadius="16" Background="{StaticResource SoftPurple}" HorizontalAlignment="Center">
-                                                    <TextBlock Text="&#xE838;" FontFamily="Segoe MDL2 Assets" FontSize="20" Foreground="{StaticResource Primary}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                <Border Width="46" Height="46" CornerRadius="16" Background="{DynamicResource SoftPurple}" HorizontalAlignment="Center">
+                                                    <TextBlock Text="&#xE838;" FontFamily="Segoe MDL2 Assets" FontSize="20" Foreground="{DynamicResource Primary}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                 </Border>
-                                                <TextBlock Text="点击选择，或把 .pkg / .mpkg 拖到这里" FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource Ink}" HorizontalAlignment="Center" Margin="0,10,0,0"/>
-                                                <TextBlock x:Name="TxtPkgFile" Text="尚未选择文件" FontSize="11.5" Foreground="{StaticResource Muted}" HorizontalAlignment="Center" Margin="0,5,0,0"
+                                                <TextBlock Text="点击选择，或把 .pkg / .mpkg 拖到这里" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource Ink}" HorizontalAlignment="Center" Margin="0,10,0,0"/>
+                                                <TextBlock x:Name="TxtPkgFile" Text="尚未选择文件" FontSize="11.5" Foreground="{DynamicResource Muted}" HorizontalAlignment="Center" Margin="0,5,0,0"
                                                            TextTrimming="CharacterEllipsis" MaxWidth="420"/>
                                             </StackPanel>
                                         </Grid>
@@ -468,7 +466,7 @@
                                     <!-- 输出目录 -->
                                     <Border Style="{StaticResource CardBorder}" Padding="16" Margin="0,14,0,0" CornerRadius="18">
                                         <StackPanel>
-                                            <TextBlock Text="输出目录" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource Ink}"/>
+                                            <TextBlock Text="输出目录" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource Ink}"/>
                                             <Grid Margin="0,8,0,0">
                                                 <Grid.ColumnDefinitions>
                                                     <ColumnDefinition Width="*"/>
@@ -485,8 +483,8 @@
                                         </StackPanel>
                                     </Border>
 
-                                    <Border x:Name="PkgResultCard" Visibility="Collapsed" Margin="0,12,0,0" Background="#ECFDF5" BorderBrush="#A7F3D0" BorderThickness="1" CornerRadius="14" Padding="13,10">
-                                        <TextBlock x:Name="TxtPkgResult" Text="" FontSize="12.5" Foreground="#047857" TextWrapping="Wrap"/>
+                                    <Border x:Name="PkgResultCard" Visibility="Collapsed" Margin="0,12,0,0" Background="{DynamicResource SuccessBgBrush}" BorderBrush="{DynamicResource SuccessBorderBrush}" BorderThickness="1" CornerRadius="14" Padding="13,10">
+                                        <TextBlock x:Name="TxtPkgResult" Text="" FontSize="12.5" Foreground="{DynamicResource SuccessTextBrush}" TextWrapping="Wrap"/>
                                     </Border>
                                 </StackPanel>
                             </ScrollViewer>
@@ -496,11 +494,11 @@
                                     <RowDefinition Height="Auto"/>
                                     <RowDefinition Height="*"/>
                                 </Grid.RowDefinitions>
-                                <Border Grid.Row="0" Height="236" CornerRadius="22" Background="{StaticResource MascotCardGradient}" ClipToBounds="True">
+                                <Border Grid.Row="0" Height="236" CornerRadius="22" Background="{DynamicResource MascotCardGradient}" ClipToBounds="True">
                                     <Grid>
                                         <Image Source="pack://application:,,,/Assets/neko_box.png" Width="215" Height="215" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,-8"/>
-                                        <Border HorizontalAlignment="Left" VerticalAlignment="Top" Margin="12" Background="#F2FFFFFF" CornerRadius="12" Padding="10,6" MaxWidth="190">
-                                            <TextBlock Text="丢进来吧，喵～ 不管什么 pkg 都能拆开！" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource PrimaryDark}" TextWrapping="Wrap"/>
+                                        <Border HorizontalAlignment="Left" VerticalAlignment="Top" Margin="12" Background="{DynamicResource MascotBubbleBackgroundBrush}" CornerRadius="12" Padding="10,6" MaxWidth="190">
+                                            <TextBlock Text="丢进来吧，喵～ 不管什么 pkg 都能拆开！" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryDark}" TextWrapping="Wrap"/>
                                         </Border>
                                     </Grid>
                                 </Border>
@@ -511,8 +509,8 @@
                                             <RowDefinition Height="*"/>
                                         </Grid.RowDefinitions>
                                         <Grid Grid.Row="0" Margin="2,0,2,8">
-                                            <TextBlock Text="提取日志" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource Ink}"/>
-                                            <TextBlock x:Name="TxtPkgStatus" Text="等待选择文件" FontSize="11.5" Foreground="{StaticResource Muted}" HorizontalAlignment="Right"/>
+                                            <TextBlock Text="提取日志" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource Ink}"/>
+                                            <TextBlock x:Name="TxtPkgStatus" Text="等待选择文件" FontSize="11.5" Foreground="{DynamicResource Muted}" HorizontalAlignment="Right"/>
                                         </Grid>
                                         <TextBox x:Name="TxtPkgLog" Grid.Row="1" Style="{StaticResource LogBox}" Text="这里会显示 RePKG 的输出信息～"/>
                                     </Grid>
@@ -528,8 +526,8 @@
                             <RowDefinition Height="*"/>
                         </Grid.RowDefinitions>
                         <StackPanel Grid.Row="0">
-                            <TextBlock Text="设置与诊断" FontSize="22" FontWeight="Bold" Foreground="{StaticResource Ink}"/>
-                            <TextBlock Text="检测路径、输出偏好与原创说明都在这里，喵～" FontSize="12.5" Foreground="{StaticResource Muted}" Margin="0,4,0,0"/>
+                            <TextBlock Text="设置与诊断" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource Ink}"/>
+                            <TextBlock Text="检测路径、主题外观、更新与隐私说明都在这里，喵～" FontSize="12.5" Foreground="{DynamicResource Muted}" Margin="0,4,0,0"/>
                         </StackPanel>
 
                         <ScrollViewer Grid.Row="1" Margin="0,14,4,0" VerticalScrollBarVisibility="Auto">
@@ -538,12 +536,12 @@
                                 <Border Style="{StaticResource CardBorder}" Padding="18" Margin="0,0,0,14" CornerRadius="20">
                                     <StackPanel>
                                         <Grid>
-                                            <TextBlock Text="环境检测结果" FontSize="15" FontWeight="Bold" Foreground="{StaticResource Ink}"/>
-                                            <Border x:Name="DiagBadge" HorizontalAlignment="Right" CornerRadius="9" Padding="10,4" Background="#DCFCE7">
-                                                <TextBlock x:Name="TxtDiagBadge" Text="检测中" FontSize="11" FontWeight="SemiBold" Foreground="#15803D"/>
+                                            <TextBlock Text="环境检测结果" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource Ink}"/>
+                                            <Border x:Name="DiagBadge" HorizontalAlignment="Right" CornerRadius="9" Padding="10,4" Background="{DynamicResource DiagSuccessBgBrush}">
+                                                <TextBlock x:Name="TxtDiagBadge" Text="检测中" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource DiagSuccessTextBrush}"/>
                                             </Border>
                                         </Grid>
-                                        <TextBlock x:Name="TxtDiagSummary" Text="正在检测…" FontSize="12.5" Foreground="{StaticResource InkSoft}" TextWrapping="Wrap" Margin="0,10,0,0"/>
+                                        <TextBlock x:Name="TxtDiagSummary" Text="正在检测…" FontSize="12.5" Foreground="{DynamicResource InkSoft}" TextWrapping="Wrap" Margin="0,10,0,0"/>
                                         <TextBox x:Name="TxtDiagDetail" Style="{StaticResource LogBox}" Height="128" Margin="0,12,0,0"
                                                  Text="检测路径与来源会显示在这里。"/>
                                     </StackPanel>
@@ -552,8 +550,8 @@
                                 <!-- 手动指定目录 -->
                                 <Border Style="{StaticResource CardBorder}" Padding="18" Margin="0,0,0,14" CornerRadius="20">
                                     <StackPanel>
-                                        <TextBlock Text="手动指定目录（可选）" FontSize="15" FontWeight="Bold" Foreground="{StaticResource Ink}"/>
-                                        <TextBlock FontSize="12" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,5,0,0"
+                                        <TextBlock Text="手动指定目录（可选）" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource Ink}"/>
+                                        <TextBlock FontSize="12" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,5,0,0"
                                                    Text="留空即自动检测。也可以选择 Wallpaper Engine 安装目录（wallpaper_engine）、创意工坊目录（431960）或任意 Steam 库目录，程序会自动识别。"/>
                                         <Grid Margin="0,10,0,0">
                                             <Grid.ColumnDefinitions>
@@ -578,8 +576,8 @@
                                     <!-- 输出设置 -->
                                     <Border Grid.Column="0" Style="{StaticResource CardBorder}" Padding="18" CornerRadius="20">
                                         <StackPanel>
-                                            <TextBlock Text="提取设置" FontSize="15" FontWeight="Bold" Foreground="{StaticResource Ink}"/>
-                                            <TextBlock Text="默认输出目录" FontSize="12" Foreground="{StaticResource InkSoft}" Margin="0,12,0,0"/>
+                                            <TextBlock Text="提取设置" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource Ink}"/>
+                                            <TextBlock Text="默认输出目录" FontSize="12" Foreground="{DynamicResource InkSoft}" Margin="0,12,0,0"/>
                                             <Grid Margin="0,6,0,0">
                                                 <Grid.ColumnDefinitions>
                                                     <ColumnDefinition Width="*"/>
@@ -590,7 +588,7 @@
                                             </Grid>
                                             <CheckBox x:Name="ChkOnlyImages" Style="{StaticResource CuteCheckBox}" Content="仅保留图片（清理 .tex / .json 等中间文件）" Margin="0,14,0,0"
                                                       Checked="ChkOnlyImages_Changed" Unchecked="ChkOnlyImages_Changed"/>
-                                            <TextBlock FontSize="11.5" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,8,0,0"
+                                            <TextBlock FontSize="11.5" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,8,0,0"
                                                        Text="关闭后会保留完整解包文件（包含 .json / .tex），适合导入壁纸编辑器后自行编辑。"/>
                                         </StackPanel>
                                     </Border>
@@ -598,21 +596,69 @@
                                     <!-- 引擎与关于 -->
                                     <Border Grid.Column="2" Style="{StaticResource CardBorder}" Padding="18" CornerRadius="20">
                                         <StackPanel>
-                                            <TextBlock Text="核心引擎与原创说明" FontSize="15" FontWeight="Bold" Foreground="{StaticResource Ink}"/>
-                                            <TextBlock x:Name="TxtEngineStatus" Text="正在检查 RePKG.exe…" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource PrimaryDark}" TextWrapping="Wrap" Margin="0,10,0,0"/>
-                                            <TextBlock x:Name="TxtEnginePath" Text="" FontSize="11.5" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,4,0,0"/>
-                                            <TextBlock FontSize="11.5" Foreground="{StaticResource InkSoft}" TextWrapping="Wrap" Margin="0,10,0,0" LineHeight="18"
-                                                       Text="NekoPKG 1.0.0：界面、检测逻辑与交互代码均为全新原创实现，未复用原版 GUI 的界面、图标或资源。核心解包仅调用同目录的第三方工具 RePKG.exe（Copyright NotScuffed，MIT 许可），并保持其原样。界面中的猫娘立绘由 AI 生成。"/>
-                                            <Button x:Name="BtnViewEula" Style="{StaticResource SecondaryButton}" Content="查看使用许可与免责声明" Margin="0,12,0,0" HorizontalAlignment="Left" Click="ShowEula_Click"/>
-                                            <TextBlock x:Name="TxtEulaState" Text="尚未同意使用许可" FontSize="11" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,8,0,0"/>
+                                            <TextBlock Text="核心引擎与第三方组件" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource Ink}"/>
+                                            <TextBlock x:Name="TxtEngineStatus" Text="正在检查 RePKG.exe…" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryDark}" TextWrapping="Wrap" Margin="0,10,0,0"/>
+                                            <TextBlock x:Name="TxtEnginePath" Text="" FontSize="11.5" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                                            <TextBlock x:Name="TxtThirdPartyMeta" Text="" FontSize="11" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                                            <TextBlock FontSize="11.5" Foreground="{DynamicResource InkSoft}" TextWrapping="Wrap" Margin="0,10,0,0" LineHeight="18"
+                                                       Text="NekoPKG 是原创 GUI 工具，核心解包/提取功能由第三方组件 RePKG.exe（Copyright NotScuffed，MIT 许可）提供，本工具未修改该组件。界面与检测逻辑为原创实现，立绘素材已加入 mocssd 水印与时间戳。"/>
+                                            <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                                                <Button x:Name="BtnViewEula" Style="{StaticResource SecondaryButton}" Content="查看使用许可与免责声明" Click="ShowEula_Click"/>
+                                                <Button x:Name="BtnRecheckEngine" Style="{StaticResource GhostButton}" Content="重新检测引擎" Margin="6,0,0,0" Click="RecheckEngine_Click"/>
+                                            </StackPanel>
+                                            <TextBlock x:Name="TxtEulaState" Text="尚未同意使用许可" FontSize="11" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,8,0,0"/>
                                         </StackPanel>
                                     </Border>
                                 </Grid>
 
+                                <!-- 外观主题 -->
+                                <Border Style="{StaticResource CardBorder}" Padding="18" Margin="0,0,0,14" CornerRadius="20">
+                                    <StackPanel>
+                                        <TextBlock Text="外观主题" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource Ink}"/>
+                                        <TextBlock FontSize="12" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,5,0,0"
+                                                   Text="自动模式读取本机时间：08:00–18:00 使用浅色，18:00–08:00 使用深色；也可以手动锁定浅色或深色。"/>
+                                        <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                                            <RadioButton x:Name="ThemeAuto" Style="{StaticResource ChipRadio}" GroupName="Theme" Content="自动（跟随时间）" Checked="Theme_Checked"/>
+                                            <RadioButton x:Name="ThemeLight" Style="{StaticResource ChipRadio}" GroupName="Theme" Content="始终浅色" Checked="Theme_Checked"/>
+                                            <RadioButton x:Name="ThemeDark" Style="{StaticResource ChipRadio}" GroupName="Theme" Content="始终深色" Checked="Theme_Checked"/>
+                                        </StackPanel>
+                                        <TextBlock x:Name="TxtThemeHint" Text="" FontSize="11.5" Foreground="{DynamicResource Muted}" Margin="0,10,0,0"/>
+                                    </StackPanel>
+                                </Border>
+
+                                <!-- 检查更新与隐私 -->
+                                <Border Style="{StaticResource CardBorder}" Padding="18" Margin="0,0,0,14" CornerRadius="20">
+                                    <StackPanel>
+                                        <TextBlock Text="检查更新与隐私说明" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource Ink}"/>
+                                        <TextBlock x:Name="TxtCurrentVersion" Text="" FontSize="12" Foreground="{DynamicResource InkSoft}" TextWrapping="Wrap" Margin="0,8,0,0"/>
+                                        <TextBlock FontSize="11.5" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,8,0,0" LineHeight="18"
+                                                   Text="• 唯一联网行为：只有点击“检查更新”时，才通过 GitHub 官方接口（api.github.com）发送只读请求获取最新 Release。"/>
+                                        <TextBlock FontSize="11.5" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,2,0,0" LineHeight="18"
+                                                   Text="• 不收集、不上传任何隐私数据：无遥测、无账号、无广告；请求不附带本机路径、Steam 信息、用户名、设置或日志。"/>
+                                        <TextBlock FontSize="11.5" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,2,0,0" LineHeight="18"
+                                                   Text="• 本地读取范围：Steam / Wallpaper Engine 目录与创意工坊、你选择的壁纸文件、%LOCALAPPDATA%\NekoPKG\settings.json。"/>
+                                        <TextBlock FontSize="11.5" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,2,0,0" LineHeight="18"
+                                                   Text="• 本工具永久免费，唯一发布渠道为 GitHub；其他任何渠道均为盗版，作者不对此负责。"/>
+                                        <TextBlock FontSize="11.5" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,2,0,0" LineHeight="18"
+                                                   Text="• 核心解包组件 RePKG.exe 仅在本机校验版本与 SHA-256，校验结果不会上传。"/>
+                                        <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                                            <Button x:Name="BtnCheckUpdate" Style="{StaticResource PrimaryButton}" Content="检查更新" Padding="22,9" Click="CheckUpdate_Click"/>
+                                            <Button x:Name="BtnOpenRelease" Style="{StaticResource SecondaryButton}" Content="前往 GitHub 发布页" Margin="8,0,0,0" Click="OpenReleases_Click"/>
+                                        </StackPanel>
+                                        <TextBlock x:Name="TxtUpdateStatus" Text="点击“检查更新”后将在此显示结果（启动时不会自动联网）。" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource InkSoft}" TextWrapping="Wrap" Margin="0,10,0,0"/>
+                                        <Border x:Name="ReleaseNotesPanel" Visibility="Collapsed" Background="{DynamicResource SoftPurple}" CornerRadius="12" Padding="12,10" Margin="0,8,0,0">
+                                            <StackPanel>
+                                                <TextBlock x:Name="TxtReleaseTitle" Text="" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Ink}"/>
+                                                <TextBlock x:Name="TxtReleaseNotes" Text="" FontSize="11.5" Foreground="{DynamicResource InkSoft}" TextWrapping="Wrap" Margin="0,4,0,0" MaxHeight="110"/>
+                                            </StackPanel>
+                                        </Border>
+                                    </StackPanel>
+                                </Border>
+
                                 <!-- 检测日志 -->
                                 <Border Style="{StaticResource CardBorder}" Padding="18" Margin="0,0,0,6" CornerRadius="20">
                                     <StackPanel>
-                                        <TextBlock Text="检测日志" FontSize="15" FontWeight="Bold" Foreground="{StaticResource Ink}"/>
+                                        <TextBlock Text="检测日志" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource Ink}"/>
                                         <TextBox x:Name="TxtDiagLog" Style="{StaticResource LogBox}" Height="180" Margin="0,10,0,0"/>
                                     </StackPanel>
                                 </Border>
@@ -622,7 +668,7 @@
 
                     <!-- 全局 Toast -->
                     <Border x:Name="ToastBar" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,8,8"
-                            Background="#2B1B4A" CornerRadius="14" Padding="14,10" Visibility="Collapsed" Opacity="0" Panel.ZIndex="50">
+                            Background="{DynamicResource ToastBackgroundBrush}" CornerRadius="14" Padding="14,10" Visibility="Collapsed" Opacity="0" Panel.ZIndex="50">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock x:Name="TxtToast" Text="" Foreground="White" FontSize="12" VerticalAlignment="Center" MaxWidth="430" TextWrapping="Wrap"/>
                             <Button x:Name="BtnToastAction" Style="{StaticResource SecondaryButton}" Content="打开目录" FontSize="11.5" Padding="10,5" Margin="12,0,0,0" Click="ToastAction_Click"/>

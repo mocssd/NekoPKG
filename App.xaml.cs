@@ -1,3 +1,4 @@
+// NekoPKG · Copyright (c) 2026 mocssd · CC BY-NC 4.0 · https://github.com/mocssd/NekoPKG
 using System.Windows;
 using System.Windows.Threading;
 using NekoPKG.Services;
@@ -13,8 +14,11 @@ public partial class App : Application
         ShutdownMode = ShutdownMode.OnExplicitShutdown;
         DispatcherUnhandledException += OnUnhandledException;
 
-        // 首次使用（或免责声明版本更新后）必须先同意《使用许可与免责声明》
+        // 先按设置应用主题，保证首次许可弹窗也跟随浅色/深色模式
         var settings = AppSettings.Load();
+        ThemeManager.Apply(ThemeManager.ParseMode(settings.ThemeMode));
+
+        // 首次使用（或免责声明版本更新后）必须先同意《使用许可与免责声明》
         if (!settings.HasAcceptedEula(Services.Eula.Version))
         {
             var dialog = new EulaDialog(reviewMode: false);

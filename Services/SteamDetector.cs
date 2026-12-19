@@ -1,3 +1,4 @@
+// NekoPKG · Copyright (c) 2026 mocssd · CC BY-NC 4.0 · https://github.com/mocssd/NekoPKG
 using System.Diagnostics;
 using System.IO;
 using Microsoft.Win32;

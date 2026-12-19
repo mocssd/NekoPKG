@@ -1,3 +1,4 @@
+<!-- NekoPKG · Copyright (c) 2026 mocssd · CC BY-NC 4.0 · https://github.com/mocssd/NekoPKG -->
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
@@ -10,12 +11,14 @@
     <RootNamespace>NekoPKG</RootNamespace>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>1.0.0</Version>
-    <AssemblyVersion>1.0.0.0</AssemblyVersion>
-    <FileVersion>1.0.0.0</FileVersion>
+    <Version>1.1.0</Version>
+    <AssemblyVersion>1.1.0.0</AssemblyVersion>
+    <FileVersion>1.1.0.0</FileVersion>
     <Product>NekoPKG 猫娘壁纸工坊</Product>
-    <Company>NekoPKG</Company>
-    <Description>Wallpaper Engine 壁纸提取工具（原创界面与检测逻辑）</Description>
+    <Company>mocssd</Company>
+    <Copyright>Copyright © 2026 mocssd</Copyright>
+    <RepositoryUrl>https://github.com/mocssd/NekoPKG</RepositoryUrl>
+    <Description>Wallpaper Engine 壁纸提取工具（原创 GUI 与检测逻辑，核心解包调用第三方 RePKG.exe）</Description>
     <SatelliteResourceLanguages>zh-CN</SatelliteResourceLanguages>
     <InvariantGlobalization>false</InvariantGlobalization>
   </PropertyGroup>

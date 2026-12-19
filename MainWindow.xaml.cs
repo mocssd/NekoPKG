@@ -1,3 +1,4 @@
+// NekoPKG · Copyright (c) 2026 mocssd · CC BY-NC 4.0 · https://github.com/mocssd/NekoPKG
 using System.Collections.Concurrent;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
@@ -37,10 +38,15 @@ public partial class MainWindow : Window
     private string _toastActionPath = "";
     private string _pkgFilePath = "";
     private string _lastLogLine = "";
+    private AppThemeMode _themeMode = AppThemeMode.Auto;
+    private string? _lastReleaseUrl;
+    private bool _checkingUpdate;
+    private bool _checkingEngine;
 
     private DispatcherTimer? _toastTimer;
     private DispatcherTimer? _busyLogTimer;
     private DispatcherTimer? _pkgLogTimer;
+    private DispatcherTimer? _themeTimer;
     private CancellationTokenSource? _extractCts;
     private readonly ConcurrentQueue<string> _pkgLogQueue = new();
 
@@ -81,16 +87,72 @@ public partial class MainWindow : Window
         _pkgLogTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(140) };
         _pkgLogTimer.Tick += (_, _) => FlushPkgLog();
 
+        // 每次启动随机显示一句猫娘台词（避免与上次重复）
+        var nekoLine = NekoLines.Pick(_settings.LastNekoLineIndex);
+        TxtMascotBubble.Text = nekoLine.Text;
+        _settings.LastNekoLineIndex = nekoLine.Index;
+        _settings.Save();
+
+        // 深色模式：初始化主题选项与自动切换计时器
+        _themeMode = ThemeManager.ParseMode(_settings.ThemeMode);
+        ThemeAuto.IsChecked = _themeMode == AppThemeMode.Auto;
+        ThemeLight.IsChecked = _themeMode == AppThemeMode.Light;
+        ThemeDark.IsChecked = _themeMode == AppThemeMode.Dark;
+        ThemeManager.Apply(_themeMode);
+        UpdateThemeHint();
+
+        _themeTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
+        _themeTimer.Tick += (_, _) => RefreshAutoTheme();
+        _themeTimer.Start();
+        Activated += (_, _) => RefreshAutoTheme();
+
         ChkOnlyImages.IsChecked = _settings.OnlyImages;
         ChkPkgOnlyImages.IsChecked = _settings.OnlyImages;
         TxtCustomPath.Text = _settings.CustomWallpaperPath;
         TxtPkgOut.Text = Path.Combine(_settings.OutputDirectory, "pkg_output");
+        TxtCurrentVersion.Text = $"当前版本 v{AppInfo.Version} · 作者 {AppInfo.Author} · 许可 {AppInfo.LicenseName} · 永久免费，仅在 GitHub 发布";
 
         UpdateOutputPathUi();
         UpdateEulaStateUi();
         _initialized = true;
         SwitchPage("library");
         UpdateSelectionUi();
+    }
+
+    private void RefreshAutoTheme()
+    {
+        if (_themeMode != AppThemeMode.Auto) return;
+        bool dark = ThemeManager.ShouldBeDark(AppThemeMode.Auto);
+        if (dark != ThemeManager.IsDark)
+            ThemeManager.Apply(AppThemeMode.Auto);
+        UpdateThemeHint();
+    }
+
+    private void UpdateThemeHint()
+    {
+        if (TxtThemeHint == null) return;
+        string modeText = _themeMode switch
+        {
+            AppThemeMode.Light => "始终浅色",
+            AppThemeMode.Dark => "始终深色",
+            _ => "自动（跟随本机时间）"
+        };
+        TxtThemeHint.Text = $"当前：{modeText} · 正在使用{(ThemeManager.IsDark ? "深色" : "浅色")}主题 · 本机时间 {DateTime.Now:HH:mm}（自动规则：08:00–18:00 浅色，18:00–08:00 深色）";
+    }
+
+    private void Theme_Checked(object sender, RoutedEventArgs e)
+    {
+        if (!_initialized || sender is not RadioButton rb) return;
+        _themeMode = rb.Name switch
+        {
+            "ThemeLight" => AppThemeMode.Light,
+            "ThemeDark" => AppThemeMode.Dark,
+            _ => AppThemeMode.Auto
+        };
+        _settings.ThemeMode = ThemeManager.ToSettingValue(_themeMode);
+        _settings.Save();
+        ThemeManager.Apply(_themeMode);
+        UpdateThemeHint();
     }
 
     private void UpdateEulaStateUi()
@@ -127,6 +189,7 @@ public partial class MainWindow : Window
             _toastTimer?.Stop();
             _busyLogTimer?.Stop();
             _pkgLogTimer?.Stop();
+            _themeTimer?.Stop();
 
             if (WindowState == WindowState.Normal)
             {
@@ -211,7 +274,7 @@ public partial class MainWindow : Window
         if (_busy) return;
 
         SetBusy(true, BusyMode.Scan);
-        SetSideStatus("检测中…", "#F59E0B");
+        SetSideStatus("检测中…", "StatusWarningBrush");
         TxtSideSteam.Text = "Steam：正在定位…";
         TxtSideStats.Text = "正在读取创意工坊…";
 
@@ -238,7 +301,7 @@ public partial class MainWindow : Window
             TxtEmptyTitle.Text = "扫描出错了";
             TxtEmptySub.Text = "喵…扫描时遇到问题：" + ex.Message + "\n可以到「设置与诊断」查看详情，或手动指定目录。";
             EmptyState.Visibility = Visibility.Visible;
-            SetSideStatus("检测失败", "#DC2626");
+            SetSideStatus("检测失败", "StatusErrorBrush");
             TxtSideSteam.Text = "Steam：检测异常";
             TxtSideStats.Text = ex.Message.Length > 40 ? ex.Message[..40] + "…" : ex.Message;
         }
@@ -252,31 +315,63 @@ public partial class MainWindow : Window
 
     private async Task CheckEngineAsync()
     {
-        var exe = RepkgRunner.FindRepkgExe();
-        _repkgExe = exe ?? "";
+        if (_checkingEngine) return;
+        _checkingEngine = true;
+        if (BtnRecheckEngine != null) BtnRecheckEngine.IsEnabled = false;
 
-        if (exe == null)
+        try
         {
-            TxtEngineStatus.Text = "未找到核心引擎 RePKG.exe";
-            TxtEngineStatus.Foreground = Hex("#B91C1C");
-            TxtEnginePath.Text = "请把 RePKG.exe 放到本程序（NekoPKG.exe）同一目录下后重新启动。";
-            return;
+            TxtEngineStatus.Text = "正在检查 RePKG.exe…";
+            TxtEngineStatus.SetResourceReference(TextBlock.ForegroundProperty, "InfoTextBrush");
+            var result = await ThirdPartyGuard.CheckAsync();
+            _repkgExe = result.Found ? result.FilePath : "";
+
+            if (!result.Found)
+            {
+                TxtEngineStatus.Text = "未找到核心引擎 RePKG.exe";
+                TxtEngineStatus.SetResourceReference(TextBlock.ForegroundProperty, "DangerTextBrush");
+                TxtEnginePath.Text = "请把 RePKG.exe 放到本程序（NekoPKG.exe）同一目录下后点击“重新检测引擎”。";
+                TxtThirdPartyMeta.Text = "第三方组件：RePKG.exe（缺失）· 核心解包/提取由该组件提供（MIT License）";
+                TxtThirdPartyMeta.ToolTip = null;
+                TxtEngineStatus.ToolTip = null;
+                return;
+            }
+
+            TxtEnginePath.Text = $"路径：{result.FilePath}";
+            TxtEnginePath.ToolTip = result.FilePath;
+            TxtEngineStatus.ToolTip = string.IsNullOrWhiteSpace(result.Version) ? null : result.Version;
+            TxtThirdPartyMeta.ToolTip = "实际 SHA-256：" + result.ActualSha256 + "\n预期 SHA-256：" + AppInfo.RepkgExpectedSha256;
+
+            if (!result.HashMatch)
+            {
+                TxtEngineStatus.Text = "RePKG.exe 校验未通过（SHA-256 不匹配）";
+                TxtEngineStatus.SetResourceReference(TextBlock.ForegroundProperty, "DangerTextBrush");
+                TxtThirdPartyMeta.Text = "第三方组件：" + result.Message;
+            }
+            else if (!result.VersionMatch)
+            {
+                TxtEngineStatus.Text = "核心引擎哈希通过，但版本与预期不一致";
+                TxtEngineStatus.SetResourceReference(TextBlock.ForegroundProperty, "DangerTextBrush");
+                TxtThirdPartyMeta.Text = "第三方组件：" + result.Message;
+            }
+            else
+            {
+                TxtEngineStatus.Text = $"核心引擎已就绪 · RePKG {result.ShortVersion}";
+                TxtEngineStatus.SetResourceReference(TextBlock.ForegroundProperty, "SuccessTextBrush");
+                TxtThirdPartyMeta.Text = "第三方组件：" + result.Message;
+            }
         }
+        finally
+        {
+            _checkingEngine = false;
+            if (BtnRecheckEngine != null) BtnRecheckEngine.IsEnabled = true;
+        }
+    }
 
-        TxtEngineStatus.Text = "正在检查 RePKG.exe…";
-        TxtEngineStatus.Foreground = Hex("#6D28D9");
-        TxtEnginePath.Text = $"路径：{exe}";
-
-        var version = await RepkgRunner.GetVersionAsync(exe);
-        string shortVersion = version;
-        int plusIndex = shortVersion.IndexOf('+');
-        if (plusIndex > 0) shortVersion = shortVersion[..plusIndex].Trim();
-        TxtEngineStatus.Text = string.IsNullOrWhiteSpace(shortVersion)
-            ? "核心引擎 RePKG.exe 已就绪"
-            : $"核心引擎已就绪 · {shortVersion}";
-        TxtEngineStatus.ToolTip = string.IsNullOrWhiteSpace(version) ? null : version;
-        TxtEngineStatus.Foreground = Hex("#15803D");
-        TxtEnginePath.Text = $"路径：{exe}";
+    private async void RecheckEngine_Click(object sender, RoutedEventArgs e)
+    {
+        await CheckEngineAsync();
+        ShowToast("已重新检测核心引擎与第三方组件", false);
     }
 
     private void UpdateSideStatus()
@@ -285,24 +380,24 @@ public partial class MainWindow : Window
         bool ok = _scan.WallpaperEngineFound || _scan.WorkshopFound || _scan.Wallpapers.Count > 0;
         if (ok)
         {
-            SetSideStatus(_scan.WallpaperEngineFound ? "检测正常" : "检测完成", "#22C55E");
+            SetSideStatus(_scan.WallpaperEngineFound ? "检测正常" : "检测完成", "StatusSuccessBrush");
             TxtSideSteam.Text = $"Steam：{_scan.ShortSteamRoot}";
             TxtSideSteam.ToolTip = _scan.SteamRoots.Count > 0 ? string.Join("\n", _scan.SteamRoots) : "未找到 Steam 根目录";
             TxtSideStats.Text = $"{_scan.Libraries.Count} 个库 · {_scan.Wallpapers.Count} 张壁纸（场景 {_scan.SceneCount}）";
         }
         else
         {
-            SetSideStatus("未找到壁纸", "#F59E0B");
+            SetSideStatus("未找到壁纸", "StatusWarningBrush");
             TxtSideSteam.Text = "Steam：未找到";
             TxtSideSteam.ToolTip = null;
             TxtSideStats.Text = "可到「设置与诊断」手动指定目录";
         }
     }
 
-    private void SetSideStatus(string text, string colorHex)
+    private void SetSideStatus(string text, string brushKey)
     {
         TxtSideStatus.Text = text;
-        SideStatusDot.Fill = Hex(colorHex);
+        SideStatusDot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, brushKey);
     }
 
     private void UpdateCountsAndStats()
@@ -336,8 +431,8 @@ public partial class MainWindow : Window
         }
 
         bool ok = _scan.WallpaperEngineFound || _scan.WorkshopFound || _scan.Wallpapers.Count > 0;
-        DiagBadge.Background = Hex(ok ? "#DCFCE7" : "#FEE2E2");
-        TxtDiagBadge.Foreground = Hex(ok ? "#15803D" : "#B91C1C");
+        DiagBadge.SetResourceReference(Border.BackgroundProperty, ok ? "DiagSuccessBgBrush" : "DiagErrorBgBrush");
+        TxtDiagBadge.SetResourceReference(TextBlock.ForegroundProperty, ok ? "DiagSuccessTextBrush" : "DiagErrorTextBrush");
         TxtDiagBadge.Text = ok ? "检测正常" : "未找到";
 
         var sb = new StringBuilder();
@@ -946,9 +1041,9 @@ public partial class MainWindow : Window
         {
             TxtPkgStatus.Text = "提取完成";
             PkgResultCard.Visibility = Visibility.Visible;
-            PkgResultCard.Background = Hex("#ECFDF5");
-            PkgResultCard.BorderBrush = Hex("#A7F3D0");
-            TxtPkgResult.Foreground = Hex("#047857");
+            PkgResultCard.SetResourceReference(Border.BackgroundProperty, "SuccessBgBrush");
+            PkgResultCard.SetResourceReference(Border.BorderBrushProperty, "SuccessBorderBrush");
+            TxtPkgResult.SetResourceReference(TextBlock.ForegroundProperty, "SuccessTextBrush");
             TxtPkgResult.Text = $"{result.Message}\n输出目录：{outDir}";
             _lastOutputDir = outDir;
             AppendPkgLog($">>> {result.Message} 输出目录：{outDir}");
@@ -958,9 +1053,9 @@ public partial class MainWindow : Window
         {
             TxtPkgStatus.Text = result.Canceled ? "已取消" : "提取失败";
             PkgResultCard.Visibility = Visibility.Visible;
-            PkgResultCard.Background = Hex("#FEF2F2");
-            PkgResultCard.BorderBrush = Hex("#FECACA");
-            TxtPkgResult.Foreground = Hex("#B91C1C");
+            PkgResultCard.SetResourceReference(Border.BackgroundProperty, "DangerBgBrush");
+            PkgResultCard.SetResourceReference(Border.BorderBrushProperty, "DangerBorderBrush");
+            TxtPkgResult.SetResourceReference(TextBlock.ForegroundProperty, "DangerTextBrush");
             TxtPkgResult.Text = "提取失败：" + result.Message;
             AppendPkgLog(">>> 提取失败：" + result.Message);
         }
@@ -1025,6 +1120,76 @@ public partial class MainWindow : Window
         if (!_initialized) return;
         _settings.OnlyImages = ChkOnlyImages.IsChecked == true;
         _settings.Save();
+    }
+
+    private async void CheckUpdate_Click(object sender, RoutedEventArgs e)
+    {
+        if (_checkingUpdate) return;
+        _checkingUpdate = true;
+        BtnCheckUpdate.IsEnabled = false;
+        BtnCheckUpdate.Content = "检查中…";
+        ReleaseNotesPanel.Visibility = Visibility.Collapsed;
+        TxtUpdateStatus.SetResourceReference(TextBlock.ForegroundProperty, "InkSoft");
+        TxtUpdateStatus.Text = "正在通过 GitHub 官方接口检查更新…";
+
+        try
+        {
+            var result = await GitHubUpdateService.CheckAsync();
+            _lastReleaseUrl = GitHubUpdateService.IsAllowedGitHubUrl(result.ReleaseUrl) ? result.ReleaseUrl : null;
+            TxtUpdateStatus.Text = result.Message;
+            string brushKey = result.Status switch
+            {
+                UpdateStatus.UpdateAvailable => "SuccessTextBrush",
+                UpdateStatus.UpToDate => "SuccessTextBrush",
+                UpdateStatus.NoRelease => "InfoTextBrush",
+                _ => "DangerTextBrush"
+            };
+            TxtUpdateStatus.SetResourceReference(TextBlock.ForegroundProperty, brushKey);
+
+            if ((result.Status is UpdateStatus.UpdateAvailable or UpdateStatus.UpToDate) &&
+                !string.IsNullOrWhiteSpace(result.ReleaseNotes))
+            {
+                string published = string.IsNullOrWhiteSpace(result.PublishedAt) ? "" : $" · 发布于 {result.PublishedAt}";
+                TxtReleaseTitle.Text = $"{result.ReleaseName ?? result.LatestTag}{published}";
+                string notes = result.ReleaseNotes.Trim();
+                TxtReleaseNotes.Text = notes.Length > 500 ? notes[..500] + "…" : notes;
+                ReleaseNotesPanel.Visibility = Visibility.Visible;
+                ReleaseNotesPanel.ToolTip = _lastReleaseUrl;
+            }
+            else if (result.Status == UpdateStatus.UpdateAvailable)
+            {
+                TxtReleaseTitle.Text = result.ReleaseName ?? $"v{result.LatestVersion}";
+                TxtReleaseNotes.Text = "该版本未填写更新说明，可点击“前往 GitHub 发布页”查看详情。";
+                ReleaseNotesPanel.Visibility = Visibility.Visible;
+                ReleaseNotesPanel.ToolTip = _lastReleaseUrl;
+            }
+        }
+        finally
+        {
+            _checkingUpdate = false;
+            BtnCheckUpdate.IsEnabled = true;
+            BtnCheckUpdate.Content = "检查更新";
+        }
+    }
+
+    private void OpenReleases_Click(object sender, RoutedEventArgs e)
+    {
+        string url = GitHubUpdateService.IsAllowedGitHubUrl(_lastReleaseUrl)
+            ? _lastReleaseUrl!
+            : AppInfo.GitHubReleasesPage;
+        if (!GitHubUpdateService.IsAllowedGitHubUrl(url))
+        {
+            ShowToast("发布页地址无效，已取消打开", false);
+            return;
+        }
+        try
+        {
+            Process.Start(new ProcessStartInfo { FileName = url, UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            ShowToast("无法打开浏览器：" + ex.Message, false);
+        }
     }
 
     // ===================== 忙碌遮罩 / Toast / 工具方法 =====================
@@ -1127,12 +1292,5 @@ public partial class MainWindow : Window
         if (string.IsNullOrWhiteSpace(text)) return "";
         text = text.Replace("\r", " ").Replace("\n", " ").Trim();
         return text.Length > max ? text[..max] + "…" : text;
-    }
-
-    private static SolidColorBrush Hex(string hex)
-    {
-        var brush = (SolidColorBrush)new BrushConverter().ConvertFromString(hex)!;
-        brush.Freeze();
-        return brush;
     }
 }
