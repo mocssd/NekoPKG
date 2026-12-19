@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <AssemblyName>NekoPKG</AssemblyName>
+    <RootNamespace>NekoPKG</RootNamespace>
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <Version>1.0.0</Version>
+    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <FileVersion>1.0.0.0</FileVersion>
+    <Product>NekoPKG 猫娘壁纸工坊</Product>
+    <Company>NekoPKG</Company>
+    <Description>Wallpaper Engine 壁纸提取工具（原创界面与检测逻辑）</Description>
+    <SatelliteResourceLanguages>zh-CN</SatelliteResourceLanguages>
+    <InvariantGlobalization>false</InvariantGlobalization>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Update="RePKG.exe" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\neko_mascot.png" />
+    <Resource Include="Assets\neko_search.png" />
+    <Resource Include="Assets\neko_box.png" />
+    <Resource Include="Assets\neko_banner.png" />
+    <Resource Include="Assets\app_icon.png" />
+  </ItemGroup>
+
+</Project>

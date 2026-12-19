@@ -1,0 +1,25 @@
+# Build output
+bin/
+obj/
+out/
+release/
+publish/
+
+# IDE / user-specific
+.vs/
+.idea/
+.vscode/
+*.user
+*.suo
+*.userprefs
+*.sln.iml
+
+# Local OS / logs
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log
+*.tmp
+
+# Local test extracts
+NekoPKG-壁纸/
