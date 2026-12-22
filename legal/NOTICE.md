@@ -3,7 +3,7 @@ Copyright (c) 2026 mocssd
 Source: https://github.com/mocssd/NekoPKG
 License: Creative Commons Attribution-NonCommercial 4.0 International (CC BY-NC 4.0)
 License URL: https://creativecommons.org/licenses/by-nc/4.0/
-Full license text: see LICENSE (unmodified CC BY-NC 4.0 legal code)
+Full license text: see ../LICENSE (unmodified CC BY-NC 4.0 legal code)
 
 一、授权范围
 除第三方组件外，本项目的原创部分（包括 GUI 界面与交互代码、检测与调用封装代码、文档、猫娘立绘/横幅/图标等视觉素材）按 CC BY-NC 4.0 许可授权。你可以为非商业目的复制、分发、修改和二次开发本项目，但必须遵守以下署名与合规要求。
@@ -26,4 +26,4 @@ Full license text: see LICENSE (unmodified CC BY-NC 4.0 legal code)
 3. 本工具不提供、不收录、不托管、不分发任何 Wallpaper Engine 创意工坊内容；相关内容由原发布者自行负责。
 
 六、免责声明
-本项目按“现状”提供，不附带任何明示或默示担保。在适用法律允许的最大范围内，作者不对使用或无法使用本项目造成的任何直接、间接、附带、特殊、惩罚性或后果性损失承担责任。完整免责声明与使用许可见 DISCLAIMER.md；本提示不构成法律意见。
+本项目按“现状”提供，不附带任何明示或默示担保。在适用法律允许的最大范围内，作者不对使用或无法使用本项目造成的任何直接、间接、附带、特殊、惩罚性或后果性损失承担责任。完整免责声明与使用许可见 [DISCLAIMER.md](DISCLAIMER.md)；本提示不构成法律意见。

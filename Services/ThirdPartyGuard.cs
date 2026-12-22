@@ -12,11 +12,21 @@ public sealed record ThirdPartyCheckResult(
     string Version,
     string ShortVersion,
     string ActualSha256,
-    string Message);
+    string Message,
+    string ExpectedVersion = "");
 
 /// <summary>本地检测第三方组件 RePKG.exe 的存在性、版本与 SHA-256 完整性（不上传任何数据）。</summary>
 public static class ThirdPartyGuard
 {
+    public static async Task<bool> VerifyHashAsync(string exePath)
+    {
+        string? hash = await ComputeSha256Async(exePath);
+        if (hash == null) return false;
+
+        return RepkgTrustStore.GetProfiles()
+            .Any(p => string.Equals(hash, p.ExeSha256, StringComparison.OrdinalIgnoreCase));
+    }
+
     public static async Task<ThirdPartyCheckResult> CheckAsync(string? exePath = null)
     {
         string? exe = string.IsNullOrWhiteSpace(exePath) ? RepkgRunner.FindRepkgExe() : exePath;
@@ -25,44 +35,44 @@ public static class ThirdPartyGuard
             return new ThirdPartyCheckResult(
                 false, false, false, exe ?? "", "", "",
                 "",
-                "未找到核心引擎 RePKG.exe，请把它放到 NekoPKG.exe 同一目录下。");
+                "未找到核心引擎 RePKG.exe，将自动从 GitHub 官方 Release 下载并校验安装。",
+                AppInfo.RepkgExpectedVersion);
         }
 
-        string hash = "";
-        try
-        {
-            await using var fs = File.OpenRead(exe);
-            var bytes = await SHA256.HashDataAsync(fs);
-            hash = Convert.ToHexString(bytes);
-        }
-        catch
-        {
-            // 读取失败时留空，下面按哈希不匹配提示
-        }
+        string hash = await ComputeSha256Async(exe) ?? "";
+        var profiles = RepkgTrustStore.GetProfiles();
+        var matched = hash.Length == 0
+            ? null
+            : profiles.FirstOrDefault(p =>
+                string.Equals(hash, p.ExeSha256, StringComparison.OrdinalIgnoreCase));
 
-        bool hashMatch = string.Equals(hash, AppInfo.RepkgExpectedSha256, StringComparison.OrdinalIgnoreCase);
-        string version = await RepkgRunner.GetVersionAsync(exe);
+        // 关键安全约束：哈希不匹配时绝不执行该文件（包括 --version 版本查询）。
+        bool hashMatch = matched != null;
+        string expectedVersion = matched?.Version ?? AppInfo.RepkgExpectedVersion;
+        string version = hashMatch ? await RepkgRunner.GetVersionAsync(exe) : "";
         string shortVersion = version;
         int plusIndex = shortVersion.IndexOf('+');
         if (plusIndex > 0) shortVersion = shortVersion[..plusIndex].Trim();
         if (shortVersion.StartsWith("RePKG", StringComparison.OrdinalIgnoreCase))
             shortVersion = shortVersion[5..].Trim();
-        bool versionMatch = shortVersion.Contains(AppInfo.RepkgExpectedVersion, StringComparison.OrdinalIgnoreCase);
+        bool versionMatch = hashMatch &&
+            shortVersion.Contains(expectedVersion, StringComparison.OrdinalIgnoreCase);
 
         string message;
         if (!hashMatch)
         {
-            message = "RePKG.exe 的 SHA-256 与官方记录不匹配，文件可能被修改或替换，请重新获取原版 RePKG 0.4.0。";
+            message = "RePKG.exe 的 SHA-256 与内置基准或本地可信记录不匹配，文件可能被修改或替换，已停止调用该文件。";
         }
         else if (!versionMatch)
         {
             message = string.IsNullOrWhiteSpace(shortVersion)
                 ? "RePKG.exe 存在且哈希通过，但无法读取版本号。"
-                : $"RePKG.exe 哈希通过，但版本 {shortVersion} 与预期的 {AppInfo.RepkgExpectedVersion} 不一致。";
+                : $"RePKG.exe 哈希通过，但版本 {shortVersion} 与记录版本 {expectedVersion} 不一致。";
         }
         else
         {
-            message = $"RePKG {shortVersion} · MIT License · SHA-256 校验通过";
+            string source = matched!.IsBuiltIn ? "内置 0.4.0 基准" : "本地已记录哈希";
+            message = $"RePKG {shortVersion} · MIT License · SHA-256 校验通过（{source}）";
         }
 
         return new ThirdPartyCheckResult(
@@ -73,6 +83,22 @@ public static class ThirdPartyGuard
             version,
             shortVersion,
             hash,
-            message);
+            message,
+            expectedVersion);
+    }
+
+    private static async Task<string?> ComputeSha256Async(string exePath)
+    {
+        if (string.IsNullOrWhiteSpace(exePath) || !File.Exists(exePath)) return null;
+        try
+        {
+            await using var fs = new FileStream(exePath, FileMode.Open, FileAccess.Read, FileShare.Read);
+            var bytes = await SHA256.HashDataAsync(fs);
+            return Convert.ToHexString(bytes);
+        }
+        catch
+        {
+            return null;
+        }
     }
 }

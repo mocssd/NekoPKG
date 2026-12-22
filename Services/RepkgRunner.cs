@@ -51,6 +51,7 @@ public static class RepkgRunner
 
     public static async Task<string> GetVersionAsync(string exePath)
     {
+        Process? proc = null;
         try
         {
             var psi = new ProcessStartInfo
@@ -63,17 +64,37 @@ public static class RepkgRunner
                 StandardOutputEncoding = Encoding.UTF8
             };
             psi.ArgumentList.Add("--version");
-            using var proc = Process.Start(psi);
+            proc = Process.Start(psi);
             if (proc == null) return "";
-            string output = await proc.StandardOutput.ReadToEndAsync();
-            string err = await proc.StandardError.ReadToEndAsync();
-            await proc.WaitForExitAsync();
+            var outputTask = proc.StandardOutput.ReadToEndAsync();
+            var errorTask = proc.StandardError.ReadToEndAsync();
+            using var timeoutCts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            try
+            {
+                await proc.WaitForExitAsync(timeoutCts.Token);
+            }
+            catch (OperationCanceledException)
+            {
+                try { if (!proc.HasExited) proc.Kill(entireProcessTree: true); } catch { }
+                try { await Task.WhenAll(outputTask, errorTask).WaitAsync(TimeSpan.FromSeconds(1)); } catch { }
+                return "";
+            }
+            string output = await outputTask;
+            string err = await errorTask;
             var text = string.IsNullOrWhiteSpace(output) ? err : output;
             return text.Trim().Split('\n').FirstOrDefault()?.Trim() ?? "";
         }
         catch
         {
             return "";
+        }
+        finally
+        {
+            if (proc != null)
+            {
+                try { if (!proc.HasExited) proc.Kill(entireProcessTree: true); } catch { }
+                proc.Dispose();
+            }
         }
     }
 
@@ -103,6 +124,15 @@ public static class RepkgRunner
                 Message = "找不到要提取的 PKG 文件：" + pkgPath
             };
         }
+        if (!await ThirdPartyGuard.VerifyHashAsync(repkgExe))
+        {
+            return new RepkgResult
+            {
+                Success = false,
+                OutputDirectory = outputDirectory,
+                Message = "RePKG.exe 的 SHA-256 校验未通过，已拒绝执行。请点击“检测引擎与组件”重新检测或重试下载组件。"
+            };
+        }
 
         string inputPath = pkgPath;
         string? tempFile = null;
@@ -120,6 +150,9 @@ public static class RepkgRunner
             }
 
             Directory.CreateDirectory(outputDirectory);
+            var existingFiles = SnapshotExistingFiles(outputDirectory);
+            if (onlyImages && existingFiles == null)
+                onLog?.Invoke("无法建立输出目录快照，本次将跳过自动清理以保护原有文件。");
             onLog?.Invoke($"开始提取：{Path.GetFileName(pkgPath)}");
 
             var psi = new ProcessStartInfo
@@ -214,12 +247,12 @@ public static class RepkgRunner
             }
 
             int removed = 0;
-            if (onlyImages)
+            if (onlyImages && existingFiles != null)
             {
-                removed = CleanupNonImages(outputDirectory, onLog);
+                removed = CleanupNonImages(outputDirectory, existingFiles, onLog);
             }
 
-            int imageCount = CountImages(outputDirectory);
+            int imageCount = CountImages(outputDirectory, existingFiles);
             onLog?.Invoke($"完成：生成 {imageCount} 张图片" + (onlyImages && removed > 0 ? $"，已清理 {removed} 个中间文件" : ""));
 
             return new RepkgResult
@@ -253,7 +286,29 @@ public static class RepkgRunner
         }
     }
 
-    private static int CleanupNonImages(string outputDirectory, Action<string>? onLog)
+    private readonly record struct FileStamp(long Length, DateTime LastWriteTimeUtc);
+
+    private static Dictionary<string, FileStamp>? SnapshotExistingFiles(string outputDirectory)
+    {
+        try
+        {
+            var files = new Dictionary<string, FileStamp>(StringComparer.OrdinalIgnoreCase);
+            foreach (var file in Directory.EnumerateFiles(outputDirectory, "*", SearchOption.AllDirectories))
+            {
+                var fullPath = Path.GetFullPath(file);
+                var info = new FileInfo(fullPath);
+                if (!info.Exists) continue;
+                files[fullPath] = new FileStamp(info.Length, info.LastWriteTimeUtc);
+            }
+            return files;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private static int CleanupNonImages(string outputDirectory, Dictionary<string, FileStamp> protectedFiles, Action<string>? onLog)
     {
         int removed = 0;
         try
@@ -262,6 +317,9 @@ public static class RepkgRunner
             {
                 var ext = Path.GetExtension(file);
                 if (!LeftoverExtensions.Contains(ext)) continue;
+                string fullPath;
+                try { fullPath = Path.GetFullPath(file); } catch { continue; }
+                if (protectedFiles.ContainsKey(fullPath)) continue;
                 try
                 {
                     File.Delete(file);
@@ -270,18 +328,37 @@ public static class RepkgRunner
                 catch { }
             }
             if (removed > 0)
-                onLog?.Invoke($"仅保留图片：已清理 {removed} 个 .tex / .json 等中间文件");
+                onLog?.Invoke($"仅保留图片：已清理 {removed} 个本次新生成的 .tex / .json 等中间文件");
         }
         catch { }
         return removed;
     }
 
-    private static int CountImages(string outputDirectory)
+    private static int CountImages(string outputDirectory, Dictionary<string, FileStamp>? existingFiles = null)
     {
         try
         {
-            return Directory.EnumerateFiles(outputDirectory, "*", SearchOption.AllDirectories)
-                .Count(f => ImageExtensions.Contains(Path.GetExtension(f)));
+            int count = 0;
+            foreach (var file in Directory.EnumerateFiles(outputDirectory, "*", SearchOption.AllDirectories))
+            {
+                if (!ImageExtensions.Contains(Path.GetExtension(file))) continue;
+                if (existingFiles != null)
+                {
+                    try
+                    {
+                        var fullPath = Path.GetFullPath(file);
+                        if (existingFiles.TryGetValue(fullPath, out var before))
+                        {
+                            var info = new FileInfo(fullPath);
+                            if (info.Exists && info.Length == before.Length && info.LastWriteTimeUtc == before.LastWriteTimeUtc)
+                                continue;
+                        }
+                    }
+                    catch { }
+                }
+                count++;
+            }
+            return count;
         }
         catch
         {

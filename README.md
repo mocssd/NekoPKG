@@ -1,110 +1,191 @@
-# NekoPKG 猫娘壁纸工坊 v1.1.0
+# NekoPKG 猫娘壁纸工坊
 
-> **使用前必读：免责声明与合规提示**
->
-> - 本项目是**独立、非官方**的本地壁纸文件格式解析辅助工具（GUI 外壳），**不提供、不收录、不托管、不分发、不推广**任何 Wallpaper Engine 创意工坊壁纸、图片、视频、模型或其他内容，与 Valve、Steam、Wallpaper Engine 及其关联方**无任何隶属、合作或授权关系**。
-> - **核心的提取/解包功能由第三方组件 `RePKG.exe`（NotScuffed，MIT License）实现**，作者只提供图形界面、检测逻辑与调用封装，不控制也不保证第三方组件的行为与输出。
-> - **本工具永久免费**，无付费版、订阅或激活码；**唯一官方发布渠道为 GitHub（`mocssd`）**，任何其他渠道（转载、网盘、修改版、捆绑包、收费版）均为盗版 / 非官方版本，作者不承担任何责任。
-> - Wallpaper Engine 创意工坊中的部分内容可能包含**限制级、成人向、暴力、恐怖或其他敏感内容**，也可能受著作权、商标权、肖像权、隐私权等权利保护。该等内容由原发布者独立创作、上传并自行承担责任，**与本工具作者无关**。
-> - **严禁**将解包所得内容用于传播、发布、上传、分享、出售、出租、二次分发、公开演示或商业利用；**严禁**传播淫秽色情、暴力恐怖或其他违法不良信息，尤其**严禁向未成年人传播**。
-> - **本工具不收集、不上传任何个人隐私数据**；唯一联网行为是用户主动点击“检查更新”时访问 GitHub 官方 API（详见 [PRIVACY.md](PRIVACY.md)）。
-> - **版权许可**：原创部分采用 **CC BY-NC 4.0**，允许非商业二次开发，但必须保留 `mocssd` 署名、水印与许可声明；**禁止商业用途**；二次开发/修改版由修改者自行负责，作者不提供担保或支持。详见 [LICENSE](LICENSE) 与 [NOTICE](NOTICE)。
-> - **首次启动**必须阅读并同意完整《使用许可与免责声明（v1.1）》后才能进入主界面；可在「设置与诊断」中随时复查。完整条款见 **[DISCLAIMER.md](DISCLAIMER.md)**。本声明不构成法律意见。
+[中文](#中文) | [English](#english)
 
-一个现代检测、二次元猫娘界面的 Wallpaper Engine 壁纸提取工具：调用同目录 `RePKG.exe` 作为核心解包引擎，支持深色模式、随机猫娘台词、GitHub 更新检查与第三方组件完整性校验。
+## 中文
 
-## 功能特性
+NekoPKG 是一个 Windows 桌面工具，用于扫描 Wallpaper Engine 创意工坊壁纸，并通过第三方 `RePKG.exe` 提取壁纸资源。界面与检测逻辑均为原创实现，核心解包功能由 NotScuffed 的 MIT 开源组件提供。
 
-- **壁纸库**：自动扫描 Wallpaper Engine 创意工坊订阅；分类筛选（全部 / 场景 / 视频 / 网页 / 其他）、关键词搜索、点击选中、提取单张场景壁纸、一键全部提取场景壁纸、打开源目录、导入壁纸编辑器。
-- **PKG / MPKG 手动提取**：点击或拖拽 `.pkg` / `.mpkg` 文件即可解包，不依赖 Steam 检测；`.mpkg` 会先复制为临时 `.pkg` 再交给 RePKG，不修改原文件。
-- **仅保留图片**：提取后自动清理 `.tex` / `.tex-json` / `.json` / `.frag` / `.vert` / `.glsl` 等中间文件（可在设置中关闭；导入壁纸编辑器时会保留完整工程文件）。
-- **深色模式**：支持「自动（08:00–18:00 浅色，18:00–08:00 深色）」「浅色」「深色」；手动切换立即生效并持久化。
-- **随机猫娘台词**：侧边栏气泡每次启动随机显示一条台词，并避免连续两次重复。
-- **检查更新**：在「设置与诊断」中点击“检查更新”，通过 GitHub 官方 Release API 获取最新版本、发布说明摘要并可跳转发布页；不会自动后台联网。
-- **第三方组件检测**：本地校验 `RePKG.exe` 是否存在、版本号与 SHA-256；缺失或被修改时给出明确警告。
-- **设置与诊断**：默认输出目录、仅保留图片开关、手动指定目录、检测路径、RePKG 版本、检测日志、许可状态。
-- **首次使用许可**：首次启动（或许可版本更新后）弹出《使用许可与免责声明》，必须勾选确认并同意后才能进入；不同意直接退出，不写入同意记录。同意状态保存在 `%LOCALAPPDATA%\NekoPKG\settings.json`，后续启动自动跳过，设置页可随时复查。
-- **二次元猫娘界面**：紫粉渐变视觉风格，界面立绘、吉祥物、空状态、加载图、顶部横幅与应用图标均为项目专属原创视觉素材（含 `@mocssd` 水印）。
+当前版本：**v1.2.0**
 
-## 现代检测方式（不再依赖旧注册表键）
+### 主要功能
 
-旧版 GUI 只检查 `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Steam App 431960`，新版 Steam / Wallpaper Engine 已不再写这个键，因此会误报“未安装”。NekoPKG 改为分层检测：
+- **壁纸库**：自动扫描 Steam / Wallpaper Engine 创意工坊订阅；支持全部 / 场景 / 视频 / 网页 / 其他分类、关键词搜索、打开源目录与导入壁纸编辑器。
+- **单张 / 批量提取**：提取单张场景壁纸或全部场景壁纸；输出目录可在设置中修改。
+- **PKG / MPKG 手动提取**：支持点击或拖拽 `.pkg` / `.mpkg` 文件；`.mpkg` 会先复制为临时 `.pkg` 处理，不修改原文件。
+- **仅保留图片**：提取后仅清理本次新生成的中间文件，不删除输出目录中原有文件（可在设置中关闭；导入壁纸编辑器时保留完整工程文件）。
+- **深色模式与随机猫娘台词**：支持自动 / 浅色 / 深色主题，以及启动时随机显示的侧边栏台词。
+- **检查更新**：仅在点击时访问 GitHub 官方 Release API，弹出内置窗口展示新版本、更新说明、仓库地址与下载链接；不会自动下载或自动执行更新。
+- **第三方组件检测**：本地校验 `RePKG.exe` 的存在性、版本与 SHA-256；`RePKG 0.4.0` 为默认组件，其压缩包与可执行文件 SHA-256 基准内置于 `NekoPKG.exe`。缺失或校验异常时先展示第三方组件免责声明，确认后才会从 GitHub 官方 Release 下载、双重校验、备份并安装（失败回滚）。
+- **上游组件新版本提示**：点击「检测引擎与组件」查询 `notscuffed/repkg` 最新 Release；发现新版本时提示版本号，用户确认免责声明后才下载，并将本机计算的哈希记录到 `%LOCALAPPDATA%\NekoPKG\repkg-trusted.json`。
+- **首次使用许可**：首次启动（或许可版本升级后）展示《使用许可与免责声明》，必须阅读并同意后才能进入主界面；可在「设置与诊断」中复查。
 
-1. **Steam 根目录**：运行中的 `steam.exe` 进程路径 → `HKCU\Software\Valve\Steam`（`SteamPath` / `SteamExe`）→ `HKLM\...\Valve\Steam` 的 `InstallPath` → 默认安装路径 → 各固定磁盘的 `Steam` / `Program Files\Steam` / `Games\Steam` 候选目录。
-2. **Steam 库**：解析每个 Steam 目录下的 `steamapps\libraryfolders.vdf`（兼容新旧两种格式）和 `config\libraryfolders.vdf`，并对其它磁盘的 `SteamLibrary` 做兜底扫描，自动支持多库。
-3. **Wallpaper Engine 安装位置**：在每个 Steam 库中读取 `steamapps\appmanifest_431960.acf` 的 `installdir` 与 `buildid`；若没有，则从运行中的 `wallpaper64` / `wallpaper32` 进程反推；旧卸载键只作为最后的兜底线索。
-4. **创意工坊目录**：汇总每个库的 `steamapps\workshop\content\431960`，也会从 Wallpaper Engine 安装目录自动推导 `steamapps\workshop\content\431960`。
-5. **手动指定兜底**：在「设置与诊断」中可以手动指定 `wallpaper_engine` 安装目录、创意工坊 `431960` 目录或任意 Steam 库目录，程序会自动识别并立即重新扫描。
-6. **壁纸识别**：读取每个订阅目录的 `project.json`（标题、类型、预览图、描述），并识别 `scene.pkg` / 其它 `.pkg`；同时会扫描 Wallpaper Engine 的 `projects\myprojects` 本地工程。检测与扫描结果会完整写入「设置与诊断 → 检测日志」。
+### 使用前准备
 
-## 版权、许可与二次开发
+1. 安装 Steam 与 Wallpaper Engine，并订阅需要的创意工坊壁纸。
+2. 从 [Releases](https://github.com/mocssd/NekoPKG/releases) 下载最新版本：推荐完整压缩包 `NekoPKG-v1.2.0-win-x64.zip`（内含 `NekoPKG.exe`、`RePKG.exe` 与文档）；也可只下载 `NekoPKG.exe`，缺少组件时按提示获取。
+3. 解压到你有写入权限的目录并运行 `NekoPKG.exe`。`RePKG.exe` 需要与 `NekoPKG.exe` 位于同一目录。
 
-- 原创部分采用 **CC BY-NC 4.0**（Creative Commons Attribution-NonCommercial 4.0 International）：允许非商业目的复制、分发、修改与二次开发。
-- **禁止任何商业用途**；商业使用需事先取得作者 `mocssd` 的另行书面授权。
-- 二次开发/分享修改版必须保留 `mocssd` 署名、原仓库链接、版权与许可声明、免责声明与修改说明，必须保留界面署名、代码版权头、图片可见水印与 PNG 元数据水印，不得冒充官方或暗示作者背书。
-- 二次开发/修改版由修改者独立负责，作者不提供担保或支持，不承担任何责任。
-- 完整许可正文见 [LICENSE](LICENSE)（原样 CC BY-NC 4.0）；署名与二次开发规范见 [NOTICE](NOTICE)；使用许可与免责声明见 [DISCLAIMER.md](DISCLAIMER.md)；隐私说明见 [PRIVACY.md](PRIVACY.md)。
-- 第三方组件 `RePKG.exe`（NotScuffed，MIT License）不在上述非商业条款范围内，完整许可见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+### 使用说明
 
-## 隐私与联网
+1. 首次启动时阅读并同意《使用许可与免责声明》，进入主界面。
+2. 程序自动检测 Steam、Wallpaper Engine 与创意工坊目录；如未找到，可在「设置与诊断」中手动指定安装目录、创意工坊目录或 Steam 库目录。
+3. 在壁纸库选择条目进行单张或批量提取，或切换到「PKG 手动提取」处理本地 `.pkg` / `.mpkg` 文件。
+4. 在「设置与诊断」中可更改默认输出目录、仅保留图片、主题模式，检查组件状态与查看检测日志。
+5. 点击「检查更新」查看新版本；点击「检测引擎与组件」可重新校验本地组件并检查上游新版本。
 
-- **不收集、不上传任何个人隐私数据**；无遥测、无统计、无账号、无广告。
-- 设置文件仅保存在本机 `%LOCALAPPDATA%\NekoPKG\settings.json`。
-- 只有主动点击「检查更新」时，程序才向 `https://api.github.com` 发起一次无身份信息的只读 HTTPS 请求；不点击不会联网。详见 [PRIVACY.md](PRIVACY.md)。
+### 隐私与联网
 
-## 版权与署名
+- 不收集、不上传任何个人隐私数据；无遥测、无统计、无账号、无广告。
+- 设置仅保存在本机 `%LOCALAPPDATA%\NekoPKG\settings.json`；确认下载的新版本组件哈希保存在 `%LOCALAPPDATA%\NekoPKG\repkg-trusted.json`。
+- 仅在以下用户主动操作或组件异常时联网：检查更新（`api.github.com`）、经免责声明确认后下载默认组件或新版本组件（`github.com` / `*.githubusercontent.com`）、检测上游组件版本（`api.github.com`）。
+- 除上述场景外，启动扫描与日常使用不进行无关联网。详见 [隐私说明](legal/PRIVACY.md)。
 
-`Assets/` 下的原创图片与 `app.ico` 均带 `@mocssd` 署名水印与版权元数据，最终文件哈希见 `SHA256SUMS`。
+### 许可与声明
 
-## 目录结构
+- 本项目为独立、非官方工具，与 Valve、Steam、Wallpaper Engine 及其关联方无隶属、合作或授权关系。
+- 本项目永久免费，唯一官方发布渠道为 GitHub `mocssd/NekoPKG`；其他转载、网盘、修改版、捆绑包或收费版本均为非官方版本。
+- 原创部分采用 **CC BY-NC 4.0**：允许非商业二次开发，须保留 `mocssd` 署名、原仓库链接与许可声明；禁止商业用途；修改版由修改者自行负责。
+- 核心解包组件 `RePKG.exe` 由 NotScuffed 提供，遵循 MIT License，不受上述非商业条款约束。
+- 本工具不提供、不托管、不分发任何创意工坊或第三方壁纸内容；使用者应自行确认内容来源与使用权限，不得传播违法或侵权内容。
+- 完整条款：
+  - [LICENSE](LICENSE)（CC BY-NC 4.0）
+  - [署名与二次开发规范](legal/NOTICE.md)
+  - [使用许可与免责声明](legal/DISCLAIMER.md)
+  - [隐私说明](legal/PRIVACY.md)
+  - [第三方组件与开源许可](legal/THIRD_PARTY_NOTICES.md)
 
-```text
-NekoPKG-GUI/
-├─ Assets/                  原创猫娘立绘、横幅、图标（含署名水印）
-├─ Models/                  壁纸数据模型
-├─ Services/                设置、许可、主题、台词、Steam 检测、VDF 解析、工坊扫描、RePKG 调用、更新检查、第三方校验
-├─ Themes/                  浅色/深色主题与控件样式
-├─ tools/                   资源维护脚本
-├─ App.xaml / App.xaml.cs   应用入口与首次启动许可门禁
-├─ EulaDialog.xaml(.cs)     使用许可与免责声明弹窗（首次确认 / 复查模式）
-├─ MainWindow.xaml(.cs)     主界面
-├─ NekoPKG.csproj           WPF 项目配置（.NET 10）
-├─ RePKG.exe                第三方核心解包引擎（原样随附，未修改，MIT）
-├─ LICENSE                  CC BY-NC 4.0 许可正文
-├─ NOTICE                   版权、署名、非商业与二次开发规范
-├─ DISCLAIMER.md            使用许可与免责声明全文（v1.1）
-├─ PRIVACY.md               隐私说明
-├─ THIRD_PARTY_NOTICES.md   第三方组件许可声明
-├─ CHANGELOG.md             更新日志
-├─ SHA256SUMS               关键文件哈希清单
-├─ README.md                本说明
-└─ .gitattributes / .gitignore
-```
-
-## 构建与运行
+### 构建与运行
 
 环境要求：Windows 10 / 11 x64，.NET SDK 10（构建）或 .NET 10 Desktop Runtime（运行已发布程序）。
 
 ```powershell
-# 还原并构建
 dotnet build .\NekoPKG.csproj -c Release
 
-# 发布为框架依赖的单文件程序（输出目录同时带上 RePKG.exe）
 dotnet publish .\NekoPKG.csproj -c Release -r win-x64 --self-contained false `
   -p:PublishSingleFile=true -p:DebugType=None -p:DebugSymbols=false -o .\release
 ```
 
-发布后运行 `release\NekoPKG.exe` 即可，`RePKG.exe` 必须与 `NekoPKG.exe` 位于同一目录。仓库不提交 `bin/`、`obj/` 等构建产物。
+构建时，`vendor\repkg\RePKG.exe` 会自动复制到输出目录，与 `NekoPKG.exe` 位于同一目录。仓库不提交 `bin/`、`obj/` 等构建产物。
 
-## 默认路径
+### 仓库结构
 
-- 默认输出目录：`桌面\NekoPKG-壁纸`（每张壁纸会建立 `标题_ID` 子文件夹，可在界面中更改）
-- 配置文件：`%LOCALAPPDATA%\NekoPKG\settings.json`（保存输出目录、窗口尺寸、主题模式、气泡台词索引与许可同意版本 / 时间）
+```text
+NekoPKG-GUI/
+├─ Assets/                  原创立绘、横幅与应用图标
+├─ Models/                  壁纸数据模型
+├─ Services/                检测、设置、许可、更新与组件校验服务
+├─ Themes/                  浅色 / 深色主题与控件样式
+├─ tools/                   资源维护脚本
+├─ vendor/repkg/            第三方核心解包组件 RePKG.exe（MIT，原样随附）
+├─ legal/                  使用许可、隐私说明、第三方许可与署名规范
+├─ .github/SECURITY.md      安全问题反馈方式
+├─ App.xaml / App.xaml.cs   应用入口与首次启动许可门禁
+├─ MainWindow.xaml(.cs)     主界面
+├─ *Dialog.xaml(.cs)        许可、更新、组件提示与下载弹窗
+├─ NekoPKG.csproj           WPF 项目配置（.NET 10）
+├─ LICENSE                  CC BY-NC 4.0 许可正文
+├─ CHANGELOG.md             更新日志
+├─ SHA256SUMS               源码与文档哈希清单
+└─ README.md                本说明
+```
 
-## 原创与合规说明
+### 仓库与发布
 
-- 界面布局、XAML 样式、检测逻辑、解包封装与交互代码均为本项目原创实现，未复用原版 GUI 的界面、图标或代码资源。
-- 界面中的猫娘立绘（导航吉祥物、空状态、加载立绘、顶部横幅、应用图标）均为项目专属原创视觉素材，版权归 `mocssd` 所有。
-- 核心解包调用的 `RePKG.exe` 为第三方 MIT 工具（Copyright (c) 2019 notscuffed），仅原样随附并调用，未修改其代码。
-- 本程序不写注册表、不修改 Steam 或 Wallpaper Engine 的安装文件；仅在 Wallpaper Engine 的 `projects\myprojects` 下写入用户主动选择「导入壁纸编辑器」的工程副本。
-- 仓库地址占位为 `https://github.com/mocssd/NekoPKG`；确认上传时再统一更新为实际仓库地址。
+- 仓库：<https://github.com/mocssd/NekoPKG>
+- 发布页：<https://github.com/mocssd/NekoPKG/releases>
+
+---
+
+## English
+
+NekoPKG is a Windows desktop utility for scanning Wallpaper Engine Workshop wallpapers and extracting their assets through the third-party `RePKG.exe`. The GUI, detection logic and wrapper are original implementations; the core unpacking engine is provided by NotScuffed under the MIT License.
+
+Current version: **v1.2.0**
+
+### Features
+
+- **Wallpaper library**: scans Steam / Wallpaper Engine Workshop subscriptions, with category filters (All / Scene / Video / Web / Other), keyword search, open-source-folder and import-to-editor actions.
+- **Single and batch extraction**: extract one scene wallpaper or all scene wallpapers; the output directory is configurable.
+- **Manual PKG / MPKG extraction**: click or drop `.pkg` / `.mpkg` files. `.mpkg` files are copied to a temporary `.pkg` first, leaving the original unchanged.
+- **Images only**: after extraction, removes only intermediate files created by that extraction and never deletes pre-existing files in the output directory (can be disabled in Settings; importing to the wallpaper editor keeps the full project).
+- **Dark mode and random mascot lines**: automatic, light and dark themes, plus a random sidebar line on each launch.
+- **Update check**: contacts the official GitHub Releases API only when clicked and shows a built-in dialog with the new version, release notes, repository link and download link. It never downloads or runs an update automatically.
+- **Third-party component check**: verifies the presence, version and SHA-256 of `RePKG.exe` locally. `RePKG 0.4.0` is the default component, and its archive and executable SHA-256 baselines are compiled into `NekoPKG.exe`. If it is missing or fails verification, a third-party disclaimer is shown first; download, double verification, backup and install (with rollback on failure) happen only after confirmation.
+- **Upstream component update notice**: clicking "Check engine and components" queries the latest `notscuffed/repkg` Release. If a newer version exists, the app shows its version and downloads only after the user confirms the disclaimer, then records the locally computed hash in `%LOCALAPPDATA%\NekoPKG\repkg-trusted.json`.
+- **First-run license**: on first launch (or after a license version update), the app shows the EULA/Disclaimer and requires agreement before entering the main window; it can be reviewed again in Settings.
+
+### Before You Start
+
+1. Install Steam and Wallpaper Engine and subscribe to the Workshop wallpapers you want to process.
+2. Download the latest build from [Releases](https://github.com/mocssd/NekoPKG/releases). The recommended full package is `NekoPKG-v1.2.0-win-x64.zip` (includes `NekoPKG.exe`, `RePKG.exe` and documentation). You may also download `NekoPKG.exe` alone and let the app obtain the missing component when prompted.
+3. Extract the files to a folder where you have write permission and run `NekoPKG.exe`. `RePKG.exe` must be in the same folder as `NekoPKG.exe`.
+
+### Usage
+
+1. Read and accept the EULA/Disclaimer on first launch to enter the main window.
+2. The app automatically detects Steam, Wallpaper Engine and the Workshop directory. If detection fails, specify the Wallpaper Engine installation directory, Workshop directory or a Steam library directory manually in Settings.
+3. Use the wallpaper library for single or batch extraction, or switch to Manual PKG Extraction for local `.pkg` / `.mpkg` files.
+4. Settings lets you change the default output directory, Images Only mode and theme, check component status and view the detection log.
+5. Click "Check for updates" to check for a newer release. Click "Check engine and components" to re-verify the local component and check for an upstream component update.
+
+### Privacy and Network Access
+
+- No personal data is collected or uploaded. There is no telemetry, analytics, account system or advertising.
+- Settings are stored locally in `%LOCALAPPDATA%\NekoPKG\settings.json`; hashes of a user-approved newer component are stored in `%LOCALAPPDATA%\NekoPKG\repkg-trusted.json`.
+- Network access occurs only for manual update checks (`api.github.com`), downloads of the default or a newer component after confirming the disclaimer (`github.com` / `*.githubusercontent.com`), and upstream component version checks (`api.github.com`).
+- Startup scans and regular use do not perform unrelated network access. See the [Privacy Notice](legal/PRIVACY.md) for details.
+
+### License and Notices
+
+- This is an independent, unofficial tool and is not affiliated with, endorsed by or authorized by Valve, Steam, Wallpaper Engine or their affiliates.
+- The tool is free of charge. The only official release channel is GitHub `mocssd/NekoPKG`; reposts, file-hosting mirrors, modified builds, bundles and paid versions are unofficial.
+- Original parts are licensed under **CC BY-NC 4.0**. Non-commercial reuse and modification are allowed if `mocssd` attribution, the original repository link and the license notice are retained. Commercial use is prohibited. Modified builds are the sole responsibility of their authors.
+- The core unpacking component `RePKG.exe` is provided by NotScuffed under the MIT License and is not subject to the non-commercial restriction above.
+- NekoPKG does not provide, host or distribute Workshop or third-party wallpaper content. Users are responsible for confirming the source and usage rights of any content and must not distribute unlawful or infringing material.
+- Full documents:
+  - [LICENSE](LICENSE) (CC BY-NC 4.0)
+  - [Attribution and Reuse Notice](legal/NOTICE.md)
+  - [EULA and Disclaimer](legal/DISCLAIMER.md)
+  - [Privacy Notice](legal/PRIVACY.md)
+  - [Third-Party and Open-Source Notices](legal/THIRD_PARTY_NOTICES.md)
+
+### Build and Run
+
+Requirements: Windows 10 / 11 x64, .NET SDK 10 (build) or .NET 10 Desktop Runtime (run the published build).
+
+```powershell
+dotnet build .\NekoPKG.csproj -c Release
+
+dotnet publish .\NekoPKG.csproj -c Release -r win-x64 --self-contained false `
+  -p:PublishSingleFile=true -p:DebugType=None -p:DebugSymbols=false -o .\release
+```
+
+During build/publish, `vendor\repkg\RePKG.exe` is copied next to `NekoPKG.exe` in the output directory. Build outputs such as `bin/` and `obj/` are not committed.
+
+### Repository Layout
+
+```text
+NekoPKG-GUI/
+├─ Assets/                  Original mascot art, banner and app icon
+├─ Models/                  Wallpaper data models
+├─ Services/                Detection, settings, license, update and component services
+├─ Themes/                  Light / dark themes and control styles
+├─ tools/                   Asset maintenance scripts
+├─ vendor/repkg/            Bundled third-party RePKG.exe (MIT, unmodified)
+├─ legal/                   EULA, privacy notice, third-party and attribution notices
+├─ .github/SECURITY.md      Security reporting policy
+├─ App.xaml / App.xaml.cs   App entry point and first-run license gate
+├─ MainWindow.xaml(.cs)     Main window
+├─ *Dialog.xaml(.cs)        License, update, component prompt and download dialogs
+├─ NekoPKG.csproj           WPF project configuration (.NET 10)
+├─ LICENSE                  CC BY-NC 4.0 legal code
+├─ CHANGELOG.md             Changelog
+├─ SHA256SUMS               Source and documentation checksum manifest
+└─ README.md                This file
+```
+
+### Repository and Releases
+
+- Repository: <https://github.com/mocssd/NekoPKG>
+- Releases: <https://github.com/mocssd/NekoPKG/releases>

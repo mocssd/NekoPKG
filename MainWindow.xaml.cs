@@ -32,6 +32,9 @@ public partial class MainWindow : Window
     private bool _busy;
     private bool _initialized;
     private bool _loadedOnce;
+    private bool _syncingOnlyImages;
+    private TaskCompletionSource<bool>? _engineCheckCompletion;
+    private bool _promptingDownload;
 
     private string _repkgExe = "";
     private string _lastOutputDir = "";
@@ -42,6 +45,7 @@ public partial class MainWindow : Window
     private string? _lastReleaseUrl;
     private bool _checkingUpdate;
     private bool _checkingEngine;
+    private bool _checkingRepkgUpdate;
 
     private DispatcherTimer? _toastTimer;
     private DispatcherTimer? _busyLogTimer;
@@ -177,8 +181,8 @@ public partial class MainWindow : Window
         if (_loadedOnce) return;
         _loadedOnce = true;
 
-        _ = CheckEngineAsync();
         await ScanLibraryAsync();
+        _ = CheckEngineAsync(promptOnFailure: true);
     }
 
     private void Window_Closing(object? sender, CancelEventArgs e)
@@ -313,66 +317,206 @@ public partial class MainWindow : Window
         }
     }
 
-    private async Task CheckEngineAsync()
+    private async Task CheckEngineAsync(bool promptOnFailure = false)
     {
-        if (_checkingEngine) return;
+        if (_checkingEngine)
+        {
+            var running = _engineCheckCompletion;
+            if (running != null) await running.Task;
+            return;
+        }
+
         _checkingEngine = true;
+        _engineCheckCompletion = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         if (BtnRecheckEngine != null) BtnRecheckEngine.IsEnabled = false;
+        ThirdPartyCheckResult? failedResult = null;
 
         try
         {
             TxtEngineStatus.Text = "正在检查 RePKG.exe…";
             TxtEngineStatus.SetResourceReference(TextBlock.ForegroundProperty, "InfoTextBrush");
             var result = await ThirdPartyGuard.CheckAsync();
-            _repkgExe = result.Found ? result.FilePath : "";
+            bool valid = result.Found && result.HashMatch && result.VersionMatch;
+            _repkgExe = valid ? result.FilePath : "";
 
             if (!result.Found)
             {
                 TxtEngineStatus.Text = "未找到核心引擎 RePKG.exe";
                 TxtEngineStatus.SetResourceReference(TextBlock.ForegroundProperty, "DangerTextBrush");
-                TxtEnginePath.Text = "请把 RePKG.exe 放到本程序（NekoPKG.exe）同一目录下后点击“重新检测引擎”。";
-                TxtThirdPartyMeta.Text = "第三方组件：RePKG.exe（缺失）· 核心解包/提取由该组件提供（MIT License）";
+                TxtEnginePath.Text = "将先显示第三方组件免责声明，确认后从 GitHub 官方 Release 下载并校验默认组件 RePKG 0.4.0（压缩包与 SHA-256 已内置于 NekoPKG.exe）；也可把 RePKG.exe 放到本程序（NekoPKG.exe）同一目录后点击“检测引擎与组件”。";
+                TxtThirdPartyMeta.Text = "第三方组件：RePKG.exe（缺失）· 默认组件 RePKG 0.4.0（内置 SHA-256，MIT License）";
                 TxtThirdPartyMeta.ToolTip = null;
                 TxtEngineStatus.ToolTip = null;
-                return;
-            }
-
-            TxtEnginePath.Text = $"路径：{result.FilePath}";
-            TxtEnginePath.ToolTip = result.FilePath;
-            TxtEngineStatus.ToolTip = string.IsNullOrWhiteSpace(result.Version) ? null : result.Version;
-            TxtThirdPartyMeta.ToolTip = "实际 SHA-256：" + result.ActualSha256 + "\n预期 SHA-256：" + AppInfo.RepkgExpectedSha256;
-
-            if (!result.HashMatch)
-            {
-                TxtEngineStatus.Text = "RePKG.exe 校验未通过（SHA-256 不匹配）";
-                TxtEngineStatus.SetResourceReference(TextBlock.ForegroundProperty, "DangerTextBrush");
-                TxtThirdPartyMeta.Text = "第三方组件：" + result.Message;
-            }
-            else if (!result.VersionMatch)
-            {
-                TxtEngineStatus.Text = "核心引擎哈希通过，但版本与预期不一致";
-                TxtEngineStatus.SetResourceReference(TextBlock.ForegroundProperty, "DangerTextBrush");
-                TxtThirdPartyMeta.Text = "第三方组件：" + result.Message;
+                failedResult = result;
             }
             else
             {
-                TxtEngineStatus.Text = $"核心引擎已就绪 · RePKG {result.ShortVersion}";
-                TxtEngineStatus.SetResourceReference(TextBlock.ForegroundProperty, "SuccessTextBrush");
-                TxtThirdPartyMeta.Text = "第三方组件：" + result.Message;
+                TxtEnginePath.Text = $"路径：{result.FilePath}";
+                TxtEnginePath.ToolTip = result.FilePath;
+                TxtEngineStatus.ToolTip = string.IsNullOrWhiteSpace(result.Version) ? null : result.Version;
+                string expectedHash = RepkgTrustStore.GetProfiles()
+                    .FirstOrDefault(p => string.Equals(p.Version, result.ExpectedVersion, StringComparison.OrdinalIgnoreCase))?.ExeSha256
+                    ?? AppInfo.RepkgExpectedSha256;
+                TxtThirdPartyMeta.ToolTip = "实际 SHA-256：" + result.ActualSha256 + "\n当前预期 SHA-256：" + expectedHash;
+
+                if (!result.HashMatch)
+                {
+                    TxtEngineStatus.Text = "RePKG.exe 校验未通过（SHA-256 不匹配）";
+                    TxtEngineStatus.SetResourceReference(TextBlock.ForegroundProperty, "DangerTextBrush");
+                    TxtThirdPartyMeta.Text = "第三方组件：" + result.Message;
+                    failedResult = result;
+                }
+                else if (!result.VersionMatch)
+                {
+                    TxtEngineStatus.Text = "核心引擎哈希通过，但版本与预期不一致";
+                    TxtEngineStatus.SetResourceReference(TextBlock.ForegroundProperty, "DangerTextBrush");
+                    TxtThirdPartyMeta.Text = "第三方组件：" + result.Message;
+                    failedResult = result;
+                }
+                else
+                {
+                    TxtEngineStatus.Text = $"核心引擎已就绪 · RePKG {result.ShortVersion}";
+                    TxtEngineStatus.SetResourceReference(TextBlock.ForegroundProperty, "SuccessTextBrush");
+                    TxtThirdPartyMeta.Text = "第三方组件：" + result.Message;
+                }
             }
         }
         finally
         {
             _checkingEngine = false;
+            _engineCheckCompletion?.TrySetResult(true);
+            _engineCheckCompletion = null;
             if (BtnRecheckEngine != null) BtnRecheckEngine.IsEnabled = true;
+        }
+
+        if (promptOnFailure && failedResult != null)
+            await PromptDownloadComponentAsync(failedResult);
+    }
+
+    private async Task PromptDownloadComponentAsync(ThirdPartyCheckResult failed)
+    {
+        if (_promptingDownload) return;
+        _promptingDownload = true;
+        try
+        {
+            var dlg = new ComponentDownloadDialog(failed) { Owner = this };
+            bool? result = dlg.ShowDialog();
+            if (result == true && dlg.Installed)
+            {
+                var installed = dlg.InstallResult;
+                await CheckEngineAsync(promptOnFailure: false);
+                if (installed != null)
+                    ShowToast($"RePKG {installed.Version} 已安装并通过 SHA-256 校验（{ShortHash(installed.ExeSha256)}）", false);
+                else
+                    ShowToast("RePKG 已安装并通过双重 SHA-256 校验", false);
+            }
+        }
+        finally
+        {
+            _promptingDownload = false;
         }
     }
 
     private async void RecheckEngine_Click(object sender, RoutedEventArgs e)
     {
-        await CheckEngineAsync();
-        ShowToast("已重新检测核心引擎与第三方组件", false);
+        bool wasReady = !string.IsNullOrWhiteSpace(_repkgExe);
+        await CheckEngineAsync(promptOnFailure: true);
+        if (string.IsNullOrWhiteSpace(_repkgExe))
+        {
+            ShowToast("核心引擎仍未就绪，请按提示下载或手动放置 RePKG.exe。", false);
+            return;
+        }
+        if (wasReady)
+            ShowToast("已重新检测核心引擎与第三方组件", false);
+        await CheckRepkgUpdateAsync();
     }
+
+    private async Task CheckRepkgUpdateAsync()
+    {
+        if (_checkingRepkgUpdate) return;
+        _checkingRepkgUpdate = true;
+        if (BtnRecheckEngine != null) BtnRecheckEngine.IsEnabled = false;
+        try
+        {
+            var release = await RepkgReleaseService.GetLatestAsync();
+            if (release == null)
+            {
+                ShowToast("无法从 GitHub 获取 RePKG 最新版本信息，请稍后重试或前往发布页查看。", false);
+                return;
+            }
+
+            // 以当前实际通过哈希+版本校验的 RePKG 版本为基准，避免旧的可信记录掩盖降级/修复后的实际版本。
+            var localCheck = await ThirdPartyGuard.CheckAsync(_repkgExe);
+            string currentVersion = localCheck.Found && localCheck.HashMatch && localCheck.VersionMatch
+                ? (string.IsNullOrWhiteSpace(localCheck.ExpectedVersion) ? localCheck.ShortVersion : localCheck.ExpectedVersion)
+                : RepkgTrustStore.GetHighestTrustedVersion();
+            if (GitHubUpdateService.CompareVersions(release.Version, currentVersion) <= 0)
+            {
+                ShowToast($"当前 RePKG {currentVersion} 已是最新版本", false);
+                return;
+            }
+
+            var prompt = new RepkgUpdateDialog(release, currentVersion) { Owner = this };
+            bool? promptResult = prompt.ShowDialog();
+            if (promptResult != true || !prompt.Confirmed)
+                return;
+            if (string.IsNullOrWhiteSpace(release.AssetUrl) || !GitHubUpdateService.IsAllowedGitHubUrl(release.AssetUrl))
+            {
+                ShowToast("未找到可自动下载的 RePKG 附件，请前往 GitHub 发布页手动查看。", false);
+                return;
+            }
+
+            if (_promptingDownload)
+            {
+                ShowToast("组件下载窗口已打开，请先完成当前操作。", false);
+                return;
+            }
+
+            _promptingDownload = true;
+            try
+            {
+                var plan = new RepkgDownloadPlan(
+                    release.Version,
+                    release.Tag,
+                    string.IsNullOrWhiteSpace(release.AssetName) ? "RePKG.zip" : release.AssetName,
+                    release.AssetUrl,
+                    release.AssetIsZip,
+                    release.ReleaseUrl,
+                    null,
+                    null,
+                    RecordTrust: true);
+                var download = new ComponentDownloadDialog(
+                    plan,
+                    $"RePKG {release.Version} 新版本",
+                    $"你已阅读并确认第三方组件免责声明。程序将自动从 GitHub 官方地址下载 RePKG {release.Version}，在本机计算并记录 SHA-256 后安装到 NekoPKG.exe 同目录。")
+                {
+                    Owner = this
+                };
+                bool? downloadResult = download.ShowDialog();
+                if (downloadResult == true && download.Installed && download.InstallResult is { } installed)
+                {
+                    await CheckEngineAsync(promptOnFailure: false);
+                    ShowToast($"RePKG {installed.Version} 已安装，SHA-256 已记录（{ShortHash(installed.ExeSha256)}）", false);
+                }
+                else
+                {
+                    ShowToast("未安装新版本 RePKG，本地可信记录未更改。", false);
+                }
+            }
+            finally
+            {
+                _promptingDownload = false;
+            }
+        }
+        finally
+        {
+            _checkingRepkgUpdate = false;
+            if (BtnRecheckEngine != null) BtnRecheckEngine.IsEnabled = true;
+        }
+    }
+
+    private static string ShortHash(string hash)
+        => string.IsNullOrWhiteSpace(hash) ? "" : (hash.Length <= 20 ? hash : hash[..16] + "…");
 
     private void UpdateSideStatus()
     {
@@ -647,17 +791,26 @@ public partial class MainWindow : Window
 
     // ===================== 提取（单张 / 全部 / 导入） =====================
 
-    private bool EnsureRepkg()
+    private async Task<bool> EnsureRepkgAsync()
     {
-        if (!string.IsNullOrWhiteSpace(_repkgExe) && File.Exists(_repkgExe)) return true;
-        var exe = RepkgRunner.FindRepkgExe();
-        if (exe != null)
+        if (!string.IsNullOrWhiteSpace(_repkgExe) && File.Exists(_repkgExe))
         {
-            _repkgExe = exe;
-            return true;
+            if (await ThirdPartyGuard.VerifyHashAsync(_repkgExe)) return true;
+            _repkgExe = "";
         }
-        ShowToast("未找到核心引擎 RePKG.exe，请把它放到 NekoPKG.exe 同一目录下。", false);
-        return false;
+
+        if (_checkingEngine)
+        {
+            var running = _engineCheckCompletion;
+            if (running != null) await running.Task;
+            if (!string.IsNullOrWhiteSpace(_repkgExe) && File.Exists(_repkgExe) &&
+                await ThirdPartyGuard.VerifyHashAsync(_repkgExe))
+                return true;
+            if (_promptingDownload) return false;
+        }
+
+        await CheckEngineAsync(promptOnFailure: true);
+        return !string.IsNullOrWhiteSpace(_repkgExe) && File.Exists(_repkgExe);
     }
 
     private async void ExtractSelected_Click(object sender, RoutedEventArgs e)
@@ -693,7 +846,8 @@ public partial class MainWindow : Window
     private async Task RunExtractionAsync(List<WallpaperItem> list, bool batch)
     {
         if (_busy || list.Count == 0) return;
-        if (!EnsureRepkg()) return;
+        if (!await EnsureRepkgAsync()) return;
+        if (_busy) return;
 
         string exe = _repkgExe;
         bool onlyImages = _settings.OnlyImages;
@@ -788,7 +942,8 @@ public partial class MainWindow : Window
             ShowToast("仅场景类型壁纸可以导入壁纸编辑器。", false);
             return;
         }
-        if (!EnsureRepkg()) return;
+        if (!await EnsureRepkgAsync()) return;
+        if (_busy) return;
 
         string? wePath = _scan?.WallpaperEnginePath;
         if (string.IsNullOrWhiteSpace(wePath) || !Directory.Exists(wePath))
@@ -1001,9 +1156,38 @@ public partial class MainWindow : Window
             TxtPkgStatus.Text = "请选择输出目录";
             return;
         }
-        if (!EnsureRepkg()) return;
+        if (!await EnsureRepkgAsync()) return;
+        if (_busy) return;
+        if (string.IsNullOrWhiteSpace(_pkgFilePath) || !File.Exists(_pkgFilePath))
+        {
+            TxtPkgStatus.Text = "请先选择文件";
+            return;
+        }
 
         bool onlyImages = ChkPkgOnlyImages.IsChecked == true;
+
+        bool outputHasEntries;
+        try
+        {
+            outputHasEntries = Directory.Exists(outDir) && Directory.EnumerateFileSystemEntries(outDir).Any();
+        }
+        catch
+        {
+            outputHasEntries = true;
+        }
+        if (outputHasEntries)
+        {
+            string cleanupNote = onlyImages
+                ? "本次新生成的 .tex / .json 等中间文件会被清理，目录中原有文件不会被主动删除。"
+                : "本次解包生成的文件会保留在目录中。";
+            var confirm = MessageBox.Show(
+                this,
+                $"输出目录已存在且不为空：\n{outDir}\n\n同名文件会被覆盖；{cleanupNote}\n\n继续吗？",
+                "输出目录非空",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Warning);
+            if (confirm != MessageBoxResult.Yes) return;
+        }
 
         _busy = true;
         UpdateActionButtonsEnabled();
@@ -1117,9 +1301,30 @@ public partial class MainWindow : Window
 
     private void ChkOnlyImages_Changed(object sender, RoutedEventArgs e)
     {
-        if (!_initialized) return;
-        _settings.OnlyImages = ChkOnlyImages.IsChecked == true;
+        if (!_initialized || _syncingOnlyImages) return;
+        SyncOnlyImages(ChkOnlyImages.IsChecked == true);
+    }
+
+    private void ChkPkgOnlyImages_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!_initialized || _syncingOnlyImages) return;
+        SyncOnlyImages(ChkPkgOnlyImages.IsChecked == true);
+    }
+
+    private void SyncOnlyImages(bool onlyImages)
+    {
+        _settings.OnlyImages = onlyImages;
         _settings.Save();
+        _syncingOnlyImages = true;
+        try
+        {
+            if (ChkOnlyImages != null) ChkOnlyImages.IsChecked = onlyImages;
+            if (ChkPkgOnlyImages != null) ChkPkgOnlyImages.IsChecked = onlyImages;
+        }
+        finally
+        {
+            _syncingOnlyImages = false;
+        }
     }
 
     private async void CheckUpdate_Click(object sender, RoutedEventArgs e)
@@ -1128,13 +1333,13 @@ public partial class MainWindow : Window
         _checkingUpdate = true;
         BtnCheckUpdate.IsEnabled = false;
         BtnCheckUpdate.Content = "检查中…";
-        ReleaseNotesPanel.Visibility = Visibility.Collapsed;
         TxtUpdateStatus.SetResourceReference(TextBlock.ForegroundProperty, "InkSoft");
         TxtUpdateStatus.Text = "正在通过 GitHub 官方接口检查更新…";
 
+        UpdateCheckResult? result = null;
         try
         {
-            var result = await GitHubUpdateService.CheckAsync();
+            result = await GitHubUpdateService.CheckAsync();
             _lastReleaseUrl = GitHubUpdateService.IsAllowedGitHubUrl(result.ReleaseUrl) ? result.ReleaseUrl : null;
             TxtUpdateStatus.Text = result.Message;
             string brushKey = result.Status switch
@@ -1145,30 +1350,18 @@ public partial class MainWindow : Window
                 _ => "DangerTextBrush"
             };
             TxtUpdateStatus.SetResourceReference(TextBlock.ForegroundProperty, brushKey);
-
-            if ((result.Status is UpdateStatus.UpdateAvailable or UpdateStatus.UpToDate) &&
-                !string.IsNullOrWhiteSpace(result.ReleaseNotes))
-            {
-                string published = string.IsNullOrWhiteSpace(result.PublishedAt) ? "" : $" · 发布于 {result.PublishedAt}";
-                TxtReleaseTitle.Text = $"{result.ReleaseName ?? result.LatestTag}{published}";
-                string notes = result.ReleaseNotes.Trim();
-                TxtReleaseNotes.Text = notes.Length > 500 ? notes[..500] + "…" : notes;
-                ReleaseNotesPanel.Visibility = Visibility.Visible;
-                ReleaseNotesPanel.ToolTip = _lastReleaseUrl;
-            }
-            else if (result.Status == UpdateStatus.UpdateAvailable)
-            {
-                TxtReleaseTitle.Text = result.ReleaseName ?? $"v{result.LatestVersion}";
-                TxtReleaseNotes.Text = "该版本未填写更新说明，可点击“前往 GitHub 发布页”查看详情。";
-                ReleaseNotesPanel.Visibility = Visibility.Visible;
-                ReleaseNotesPanel.ToolTip = _lastReleaseUrl;
-            }
         }
         finally
         {
             _checkingUpdate = false;
             BtnCheckUpdate.IsEnabled = true;
             BtnCheckUpdate.Content = "检查更新";
+        }
+
+        if (result != null && IsLoaded)
+        {
+            var dialog = new UpdateDialog(result) { Owner = this };
+            dialog.ShowDialog();
         }
     }
 

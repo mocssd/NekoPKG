@@ -21,10 +21,11 @@ public sealed record UpdateCheckResult(
     string? ReleaseName = null,
     string? ReleaseNotes = null,
     string? ReleaseUrl = null,
-    string? PublishedAt = null);
+    string? PublishedAt = null,
+    string? DownloadUrl = null);
 
 /// <summary>
-/// 唯一的联网服务：通过 GitHub 官方 Release API 检查更新。
+/// 联网服务之一：通过 GitHub 官方 Release API 检查更新。
 /// 只在用户点击“检查更新”时调用；仅发送只读 GET，不携带任何本机或账号数据。
 /// </summary>
 public static class GitHubUpdateService
@@ -81,38 +82,7 @@ public static class GitHubUpdateService
 
             await using var stream = await resp.Content.ReadAsStreamAsync(ct);
             using var doc = await JsonDocument.ParseAsync(stream, cancellationToken: ct);
-            var root = doc.RootElement;
-            string tag = ReadString(root, "tag_name");
-            string name = ReadString(root, "name");
-            string body = ReadString(root, "body");
-            string htmlUrl = ReadString(root, "html_url");
-            string published = ReadString(root, "published_at");
-
-            if (string.IsNullOrWhiteSpace(tag))
-            {
-                return new UpdateCheckResult(UpdateStatus.Failed, "GitHub 返回的 Release 数据缺少版本号。");
-            }
-
-            string latestVersion = NormalizeVersion(tag);
-            string releaseUrl = IsAllowedGitHubUrl(htmlUrl) ? htmlUrl : AppInfo.GitHubReleasesPage;
-            bool newer = CompareVersions(latestVersion, AppInfo.Version) > 0;
-
-            if (newer)
-            {
-                return new UpdateCheckResult(
-                    UpdateStatus.UpdateAvailable,
-                    $"发现新版本 v{latestVersion}（当前 v{AppInfo.Version}）",
-                    tag, latestVersion,
-                    string.IsNullOrWhiteSpace(name) ? $"v{latestVersion}" : name,
-                    body, releaseUrl, published);
-            }
-
-            return new UpdateCheckResult(
-                UpdateStatus.UpToDate,
-                $"已是最新版本（v{AppInfo.Version}）",
-                tag, latestVersion,
-                string.IsNullOrWhiteSpace(name) ? $"v{latestVersion}" : name,
-                body, releaseUrl, published);
+            return ParseLatestRelease(doc.RootElement);
         }
         catch (TaskCanceledException)
         {
@@ -130,6 +100,83 @@ public static class GitHubUpdateService
         {
             return new UpdateCheckResult(UpdateStatus.Failed, "检查更新失败：" + ex.Message);
         }
+    }
+
+    /// <summary>解析 GitHub Release API 返回的 JSON（同时便于离线测试）。</summary>
+    public static UpdateCheckResult ParseLatestRelease(JsonElement root)
+    {
+        if (root.ValueKind != JsonValueKind.Object)
+        {
+            return new UpdateCheckResult(UpdateStatus.Failed, "GitHub 返回的 Release 数据格式异常。");
+        }
+
+        string tag = ReadString(root, "tag_name");
+        string name = ReadString(root, "name");
+        string body = ReadString(root, "body");
+        string htmlUrl = ReadString(root, "html_url");
+        string published = ReadString(root, "published_at");
+
+        if (string.IsNullOrWhiteSpace(tag))
+        {
+            return new UpdateCheckResult(UpdateStatus.Failed, "GitHub 返回的 Release 数据缺少版本号。");
+        }
+
+        string latestVersion = NormalizeVersion(tag);
+        string releaseUrl = IsAllowedGitHubUrl(htmlUrl) ? htmlUrl : AppInfo.GitHubReleasesPage;
+        string? downloadUrl = ReadPreferredDownloadUrl(root);
+        bool newer = CompareVersions(latestVersion, AppInfo.Version) > 0;
+        string effectiveName = string.IsNullOrWhiteSpace(name) ? $"v{latestVersion}" : name;
+
+        if (newer)
+        {
+            return new UpdateCheckResult(
+                UpdateStatus.UpdateAvailable,
+                $"发现新版本 v{latestVersion}（当前 v{AppInfo.Version}）",
+                tag, latestVersion, effectiveName, body, releaseUrl, published, downloadUrl);
+        }
+
+        return new UpdateCheckResult(
+            UpdateStatus.UpToDate,
+            $"已是最新版本（v{AppInfo.Version}）",
+            tag, latestVersion, effectiveName, body, releaseUrl, published, downloadUrl);
+    }
+
+    private static string? ReadPreferredDownloadUrl(JsonElement root)
+    {
+        if (!root.TryGetProperty("assets", out var assets) || assets.ValueKind != JsonValueKind.Array)
+            return null;
+
+        string? bestUrl = null;
+        int bestScore = -1;
+        foreach (var asset in assets.EnumerateArray())
+        {
+            if (asset.ValueKind != JsonValueKind.Object) continue;
+            string url = ReadString(asset, "browser_download_url");
+            if (!IsAllowedGitHubUrl(url)) continue;
+
+            string name = ReadString(asset, "name");
+            int score = ScoreReleaseAsset(name);
+            if (score > bestScore)
+            {
+                bestScore = score;
+                bestUrl = url;
+            }
+        }
+        return bestUrl;
+    }
+
+    private static int ScoreReleaseAsset(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name)) return -1;
+        string lower = name.ToLowerInvariant();
+        if (lower.EndsWith(".sha256") || lower.EndsWith(".sha512") || lower.EndsWith(".sig") ||
+            lower.EndsWith(".asc") || lower.EndsWith(".txt") || lower.EndsWith(".json"))
+            return -1;
+
+        int score = lower.Contains("nekopkg") ? 2 : 0;
+        if (lower.EndsWith(".exe") || lower.EndsWith(".msi")) score += 4;
+        else if (lower.EndsWith(".msix") || lower.EndsWith(".zip") || lower.EndsWith(".7z")) score += 3;
+        return score;
     }
 
     private static string ReadString(JsonElement root, string name)

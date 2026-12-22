@@ -129,7 +129,7 @@
                             <TextBlock x:Name="TxtSideStats" Text="正在读取壁纸列表…" FontSize="10.8" Foreground="{DynamicResource Muted}" Margin="0,3,0,0" TextTrimming="CharacterEllipsis"/>
                             <TextBlock FontSize="9.5" Foreground="{DynamicResource Muted}" Margin="0,7,0,0" TextTrimming="CharacterEllipsis"
                                        Text="© 2026 mocssd · 非商业许可"
-                                       ToolTip="NekoPKG v1.1.0 · CC BY-NC 4.0 · https://github.com/mocssd/NekoPKG"/>
+                                       ToolTip="NekoPKG v1.2.0 · CC BY-NC 4.0 · https://github.com/mocssd/NekoPKG"/>
                         </StackPanel>
                     </Border>
                 </Grid>
@@ -475,7 +475,8 @@
                                                 <TextBox x:Name="TxtPkgOut" Grid.Column="0" Style="{StaticResource InputBox}" IsReadOnly="True"/>
                                                 <Button Grid.Column="1" Style="{StaticResource SecondaryButton}" Content="更改" Margin="8,0,0,0" Click="BrowsePkgOut_Click"/>
                                             </Grid>
-                                            <CheckBox x:Name="ChkPkgOnlyImages" Style="{StaticResource CuteCheckBox}" Content="仅保留图片（自动清理 .tex / .json / .frag 等中间文件）" IsChecked="True" Margin="0,12,0,0"/>
+                                            <CheckBox x:Name="ChkPkgOnlyImages" Style="{StaticResource CuteCheckBox}" Content="仅保留图片（自动清理 .tex / .json / .frag 等中间文件）" IsChecked="True" Margin="0,12,0,0"
+                                                      Checked="ChkPkgOnlyImages_Changed" Unchecked="ChkPkgOnlyImages_Changed"/>
                                             <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
                                                 <Button x:Name="BtnPkgExtract" Style="{StaticResource PrimaryButton}" Content="开始提取" Padding="30,11" Click="PkgExtract_Click"/>
                                                 <Button x:Name="BtnPkgOpenOut" Style="{StaticResource GhostButton}" Content="打开输出目录" Margin="10,0,0,0" Click="OpenPkgOut_Click"/>
@@ -601,10 +602,10 @@
                                             <TextBlock x:Name="TxtEnginePath" Text="" FontSize="11.5" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,4,0,0"/>
                                             <TextBlock x:Name="TxtThirdPartyMeta" Text="" FontSize="11" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,4,0,0"/>
                                             <TextBlock FontSize="11.5" Foreground="{DynamicResource InkSoft}" TextWrapping="Wrap" Margin="0,10,0,0" LineHeight="18"
-                                                       Text="NekoPKG 是原创 GUI 工具，核心解包/提取功能由第三方组件 RePKG.exe（Copyright NotScuffed，MIT 许可）提供，本工具未修改该组件。界面与检测逻辑为原创实现，立绘素材已加入 mocssd 水印与时间戳。"/>
+                                                       Text="NekoPKG 是原创 GUI 工具，核心解包/提取功能由第三方组件 RePKG.exe（Copyright NotScuffed，MIT 许可）提供，本工具未修改该组件。RePKG 0.4.0 是默认组件，其压缩包与 RePKG.exe 的 SHA-256 基准已内置在 NekoPKG.exe 中；检测到缺失或校验异常时会先展示“请注意……”第三方组件免责声明，确认后才会从 GitHub 官方 Release 下载、校验并安装；点击“检测引擎与组件”还会查询上游 RePKG 最新版本，新版本需阅读免责声明并确认后才会下载并记录哈希。界面与检测逻辑为原创实现，立绘素材已加入 mocssd 水印与时间戳。"/>
                                             <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
                                                 <Button x:Name="BtnViewEula" Style="{StaticResource SecondaryButton}" Content="查看使用许可与免责声明" Click="ShowEula_Click"/>
-                                                <Button x:Name="BtnRecheckEngine" Style="{StaticResource GhostButton}" Content="重新检测引擎" Margin="6,0,0,0" Click="RecheckEngine_Click"/>
+                                                <Button x:Name="BtnRecheckEngine" Style="{StaticResource GhostButton}" Content="检测引擎与组件" Margin="6,0,0,0" Click="RecheckEngine_Click"/>
                                             </StackPanel>
                                             <TextBlock x:Name="TxtEulaState" Text="尚未同意使用许可" FontSize="11" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,8,0,0"/>
                                         </StackPanel>
@@ -632,26 +633,20 @@
                                         <TextBlock Text="检查更新与隐私说明" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource Ink}"/>
                                         <TextBlock x:Name="TxtCurrentVersion" Text="" FontSize="12" Foreground="{DynamicResource InkSoft}" TextWrapping="Wrap" Margin="0,8,0,0"/>
                                         <TextBlock FontSize="11.5" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,8,0,0" LineHeight="18"
-                                                   Text="• 唯一联网行为：只有点击“检查更新”时，才通过 GitHub 官方接口（api.github.com）发送只读请求获取最新 Release。"/>
+                                                   Text="• 联网仅限以下场景：点击“检查更新”访问 GitHub 官方 API（api.github.com）；检测到核心组件 RePKG 缺失或校验异常时，先展示免责声明，确认后从 GitHub 官方 Release 下载并校验默认组件 0.4.0；点击“检测引擎与组件”查询上游 RePKG 最新 Release；以及你阅读并确认新版本免责声明后，从 GitHub 官方地址下载新版本组件。启动扫描、日常使用不进行无关联网。"/>
                                         <TextBlock FontSize="11.5" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,2,0,0" LineHeight="18"
                                                    Text="• 不收集、不上传任何隐私数据：无遥测、无账号、无广告；请求不附带本机路径、Steam 信息、用户名、设置或日志。"/>
                                         <TextBlock FontSize="11.5" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,2,0,0" LineHeight="18"
-                                                   Text="• 本地读取范围：Steam / Wallpaper Engine 目录与创意工坊、你选择的壁纸文件、%LOCALAPPDATA%\NekoPKG\settings.json。"/>
+                                                   Text="• 本地读取范围：Steam / Wallpaper Engine 目录与创意工坊、你选择的壁纸文件、%LOCALAPPDATA%\NekoPKG\settings.json；确认下载的新版本组件哈希记录于 %LOCALAPPDATA%\NekoPKG\repkg-trusted.json。"/>
                                         <TextBlock FontSize="11.5" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,2,0,0" LineHeight="18"
                                                    Text="• 本工具永久免费，唯一发布渠道为 GitHub；其他任何渠道均为盗版，作者不对此负责。"/>
                                         <TextBlock FontSize="11.5" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,2,0,0" LineHeight="18"
-                                                   Text="• 核心解包组件 RePKG.exe 仅在本机校验版本与 SHA-256，校验结果不会上传。"/>
+                                                   Text="• 核心解包组件 RePKG.exe 仅在本机校验版本与 SHA-256（默认组件 0.4.0 的压缩包与可执行文件基准哈希已内置在 NekoPKG.exe 中，新版本哈希在本机记录），校验结果不会上传。"/>
                                         <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
                                             <Button x:Name="BtnCheckUpdate" Style="{StaticResource PrimaryButton}" Content="检查更新" Padding="22,9" Click="CheckUpdate_Click"/>
                                             <Button x:Name="BtnOpenRelease" Style="{StaticResource SecondaryButton}" Content="前往 GitHub 发布页" Margin="8,0,0,0" Click="OpenReleases_Click"/>
                                         </StackPanel>
-                                        <TextBlock x:Name="TxtUpdateStatus" Text="点击“检查更新”后将在此显示结果（启动时不会自动联网）。" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource InkSoft}" TextWrapping="Wrap" Margin="0,10,0,0"/>
-                                        <Border x:Name="ReleaseNotesPanel" Visibility="Collapsed" Background="{DynamicResource SoftPurple}" CornerRadius="12" Padding="12,10" Margin="0,8,0,0">
-                                            <StackPanel>
-                                                <TextBlock x:Name="TxtReleaseTitle" Text="" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Ink}"/>
-                                                <TextBlock x:Name="TxtReleaseNotes" Text="" FontSize="11.5" Foreground="{DynamicResource InkSoft}" TextWrapping="Wrap" Margin="0,4,0,0" MaxHeight="110"/>
-                                            </StackPanel>
-                                        </Border>
+                                        <TextBlock x:Name="TxtUpdateStatus" Text="点击“检查更新”后将弹出内置结果窗口（启动时不会自动检查本工具更新）。" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource InkSoft}" TextWrapping="Wrap" Margin="0,10,0,0"/>
                                     </StackPanel>
                                 </Border>
 

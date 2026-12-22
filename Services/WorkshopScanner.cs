@@ -165,10 +165,11 @@ public static class WorkshopScanner
 
             string? previewPath = ResolvePreview(dir, previewProp);
             string? targetFile = pkgPath;
-            if (targetFile == null && !string.IsNullOrWhiteSpace(fileProp))
+            if (targetFile == null && !string.IsNullOrWhiteSpace(fileProp) &&
+                TryResolveInsideDirectory(dir, fileProp, out var candidate) &&
+                File.Exists(candidate))
             {
-                var candidate = Path.Combine(dir, fileProp.Replace('/', Path.DirectorySeparatorChar));
-                if (File.Exists(candidate)) targetFile = candidate;
+                targetFile = candidate;
             }
 
             long size = 0;
@@ -207,11 +208,11 @@ public static class WorkshopScanner
 
     private static string? FindPkg(string dir, string? fileProp)
     {
-        // 1) project.json 的 file 字段指向 .pkg
+        // 1) project.json 的 file 字段指向 .pkg（仅允许条目目录内的安全相对路径）
         if (!string.IsNullOrWhiteSpace(fileProp) && fileProp.EndsWith(".pkg", StringComparison.OrdinalIgnoreCase))
         {
-            var p = Path.Combine(dir, fileProp.Replace('/', Path.DirectorySeparatorChar));
-            if (File.Exists(p)) return p;
+            if (TryResolveInsideDirectory(dir, fileProp, out var p) && File.Exists(p))
+                return p;
         }
 
         // 2) scene.pkg
@@ -233,8 +234,8 @@ public static class WorkshopScanner
     {
         if (!string.IsNullOrWhiteSpace(previewProp))
         {
-            var candidate = Path.Combine(dir, previewProp.Replace('/', Path.DirectorySeparatorChar));
-            if (File.Exists(candidate)) return candidate;
+            if (TryResolveInsideDirectory(dir, previewProp, out var candidate) && File.Exists(candidate))
+                return candidate;
         }
 
         string[] preferred = ["preview.png", "preview.jpg", "preview.jpeg", "preview.gif", "preview.webp", "preview.bmp"];
@@ -272,6 +273,30 @@ public static class WorkshopScanner
         catch
         {
             return null;
+        }
+    }
+
+    private static bool TryResolveInsideDirectory(string dir, string? relativePath, out string fullPath)
+    {
+        fullPath = "";
+        if (string.IsNullOrWhiteSpace(relativePath)) return false;
+
+        var normalized = relativePath.Replace('/', Path.DirectorySeparatorChar).Replace('\\', Path.DirectorySeparatorChar);
+        if (normalized.Length == 0 || normalized.Contains(':') || Path.IsPathRooted(normalized))
+            return false;
+
+        try
+        {
+            var root = Path.GetFullPath(dir);
+            var prefix = root.EndsWith(Path.DirectorySeparatorChar) ? root : root + Path.DirectorySeparatorChar;
+            var candidate = Path.GetFullPath(Path.Combine(root, normalized));
+            if (!candidate.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) return false;
+            fullPath = candidate;
+            return true;
+        }
+        catch
+        {
+            return false;
         }
     }
 
