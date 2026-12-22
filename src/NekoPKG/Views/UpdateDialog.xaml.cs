@@ -5,7 +5,7 @@ using System.Windows.Documents;
 using System.Windows.Input;
 using NekoPKG.Services;
 
-namespace NekoPKG;
+namespace NekoPKG.Views;
 
 public partial class UpdateDialog : Window
 {

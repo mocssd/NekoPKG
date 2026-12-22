@@ -60,34 +60,42 @@ NekoPKG 是一个 Windows 桌面工具，用于扫描 Wallpaper Engine 创意工
 环境要求：Windows 10 / 11 x64，.NET SDK 10（构建）或 .NET 10 Desktop Runtime（运行已发布程序）。
 
 ```powershell
-dotnet build .\NekoPKG.csproj -c Release
+dotnet build .\src\NekoPKG\NekoPKG.csproj -c Release
 
-dotnet publish .\NekoPKG.csproj -c Release -r win-x64 --self-contained false `
+dotnet publish .\src\NekoPKG\NekoPKG.csproj -c Release -r win-x64 --self-contained false `
   -p:PublishSingleFile=true -p:DebugType=None -p:DebugSymbols=false -o .\release
 ```
 
-构建时，`vendor\repkg\RePKG.exe` 会自动复制到输出目录，与 `NekoPKG.exe` 位于同一目录。仓库不提交 `bin/`、`obj/` 等构建产物。
+构建时，根目录 `vendor\repkg\RePKG.exe` 会自动复制到输出目录，与 `NekoPKG.exe` 位于同一目录。仓库不提交 `bin/`、`obj/` 等构建产物。
 
 ### 仓库结构
 
 ```text
-NekoPKG-GUI/
-├─ Assets/                  原创立绘、横幅与应用图标
-├─ Models/                  壁纸数据模型
-├─ Services/                检测、设置、许可、更新与组件校验服务
-├─ Themes/                  浅色 / 深色主题与控件样式
-├─ tools/                   资源维护脚本
-├─ vendor/repkg/            第三方核心解包组件 RePKG.exe（MIT，原样随附）
-├─ legal/                  使用许可、隐私说明、第三方许可与署名规范
-├─ .github/SECURITY.md      安全问题反馈方式
-├─ App.xaml / App.xaml.cs   应用入口与首次启动许可门禁
-├─ MainWindow.xaml(.cs)     主界面
-├─ *Dialog.xaml(.cs)        许可、更新、组件提示与下载弹窗
-├─ NekoPKG.csproj           WPF 项目配置（.NET 10）
-├─ LICENSE                  CC BY-NC 4.0 许可正文
-├─ CHANGELOG.md             更新日志
-├─ SHA256SUMS               源码与文档哈希清单
-└─ README.md                本说明
+NekoPKG/
+├─ src/NekoPKG/                    WPF 项目（全部源码与资源）
+│  ├─ NekoPKG.csproj
+│  ├─ App.xaml / App.xaml.cs       入口与首次启动许可门禁
+│  ├─ MainWindow.xaml(.cs)         主界面
+│  ├─ app.manifest
+│  ├─ Views/                       许可、更新、组件提示与下载弹窗
+│  │  ├─ ComponentDownloadDialog.xaml(.cs)
+│  │  ├─ EulaDialog.xaml(.cs)
+│  │  ├─ RepkgUpdateDialog.xaml(.cs)
+│  │  └─ UpdateDialog.xaml(.cs)
+│  ├─ Models/WallpaperItem.cs      壁纸数据模型
+│  ├─ Services/                    检测、设置、许可、更新与组件校验服务
+│  ├─ Themes/Styles.xaml           浅色 / 深色主题与控件样式
+│  └─ Assets/                      原创立绘、横幅与应用图标
+├─ vendor/repkg/RePKG.exe          第三方核心解包组件 RePKG.exe（MIT，原样随附）
+├─ legal/                          使用许可、隐私说明、第三方许可与署名规范
+├─ tools/stamp_assets.py           资源维护脚本
+├─ .github/SECURITY.md             安全问题反馈方式
+├─ LICENSE                         CC BY-NC 4.0 许可正文
+├─ CHANGELOG.md                    更新日志
+├─ SHA256SUMS                      源码与文档哈希清单
+├─ .gitignore
+├─ .gitattributes
+└─ README.md                       本说明
 ```
 
 ### 仓库与发布
@@ -155,34 +163,42 @@ Current version: **v1.2.0**
 Requirements: Windows 10 / 11 x64, .NET SDK 10 (build) or .NET 10 Desktop Runtime (run the published build).
 
 ```powershell
-dotnet build .\NekoPKG.csproj -c Release
+dotnet build .\src\NekoPKG\NekoPKG.csproj -c Release
 
-dotnet publish .\NekoPKG.csproj -c Release -r win-x64 --self-contained false `
+dotnet publish .\src\NekoPKG\NekoPKG.csproj -c Release -r win-x64 --self-contained false `
   -p:PublishSingleFile=true -p:DebugType=None -p:DebugSymbols=false -o .\release
 ```
 
-During build/publish, `vendor\repkg\RePKG.exe` is copied next to `NekoPKG.exe` in the output directory. Build outputs such as `bin/` and `obj/` are not committed.
+During build/publish, root-level `vendor\repkg\RePKG.exe` is copied next to `NekoPKG.exe` in the output directory. Build outputs such as `bin/` and `obj/` are not committed.
 
 ### Repository Layout
 
 ```text
-NekoPKG-GUI/
-├─ Assets/                  Original mascot art, banner and app icon
-├─ Models/                  Wallpaper data models
-├─ Services/                Detection, settings, license, update and component services
-├─ Themes/                  Light / dark themes and control styles
-├─ tools/                   Asset maintenance scripts
-├─ vendor/repkg/            Bundled third-party RePKG.exe (MIT, unmodified)
-├─ legal/                   EULA, privacy notice, third-party and attribution notices
-├─ .github/SECURITY.md      Security reporting policy
-├─ App.xaml / App.xaml.cs   App entry point and first-run license gate
-├─ MainWindow.xaml(.cs)     Main window
-├─ *Dialog.xaml(.cs)        License, update, component prompt and download dialogs
-├─ NekoPKG.csproj           WPF project configuration (.NET 10)
-├─ LICENSE                  CC BY-NC 4.0 legal code
-├─ CHANGELOG.md             Changelog
-├─ SHA256SUMS               Source and documentation checksum manifest
-└─ README.md                This file
+NekoPKG/
+├─ src/NekoPKG/                    WPF project (all source and resources)
+│  ├─ NekoPKG.csproj
+│  ├─ App.xaml / App.xaml.cs       Entry point and first-run license gate
+│  ├─ MainWindow.xaml(.cs)         Main window
+│  ├─ app.manifest
+│  ├─ Views/                       License, update, component prompt and download dialogs
+│  │  ├─ ComponentDownloadDialog.xaml(.cs)
+│  │  ├─ EulaDialog.xaml(.cs)
+│  │  ├─ RepkgUpdateDialog.xaml(.cs)
+│  │  └─ UpdateDialog.xaml(.cs)
+│  ├─ Models/WallpaperItem.cs      Wallpaper data model
+│  ├─ Services/                    Detection, settings, license, update and component services
+│  ├─ Themes/Styles.xaml           Light / dark themes and control styles
+│  └─ Assets/                      Original mascot art, banner and app icon
+├─ vendor/repkg/RePKG.exe          Bundled third-party RePKG.exe (MIT, unmodified)
+├─ legal/                          EULA, privacy notice, third-party and attribution notices
+├─ tools/stamp_assets.py           Asset maintenance script
+├─ .github/SECURITY.md             Security reporting policy
+├─ LICENSE                         CC BY-NC 4.0 legal code
+├─ CHANGELOG.md                    Changelog
+├─ SHA256SUMS                      Source and documentation checksum manifest
+├─ .gitignore
+├─ .gitattributes
+└─ README.md                       This file
 ```
 
 ### Repository and Releases

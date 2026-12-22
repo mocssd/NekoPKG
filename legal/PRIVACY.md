@@ -45,7 +45,7 @@
 
 ## 如何验证
 
-- 源码中只有 `Services/GitHubUpdateService.cs`（检查本工具更新）、`Services/RepkgReleaseService.cs`（查询上游 RePKG 最新 Release）与 `Services/RepkgDownloader.cs`（组件下载）使用 `HttpClient` 发起网络请求，其余业务逻辑无任何网络 API 调用；
+- 源码中只有 `src/NekoPKG/Services/GitHubUpdateService.cs`（检查本工具更新）、`src/NekoPKG/Services/RepkgReleaseService.cs`（查询上游 RePKG 最新 Release）与 `src/NekoPKG/Services/RepkgDownloader.cs`（组件下载）使用 `HttpClient` 发起网络请求，其余业务逻辑无任何网络 API 调用；
 - 可用文本搜索检查 `HttpClient`、`WebRequest`、`Socket` 等关键字；
 - 可在防火墙/抓包工具中观察：只有在「检查更新」、组件缺失/异常时确认免责声明后的默认组件修复、点击「检测引擎与组件」查询上游版本，以及确认新版本免责声明后的下载场景，才会出现访问 `api.github.com` / `github.com`（及 GitHub 下载域名）的 HTTPS 请求。
 

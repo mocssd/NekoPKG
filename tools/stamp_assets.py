@@ -13,7 +13,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
 ROOT = Path(__file__).resolve().parent.parent
-ASSETS = ROOT / "Assets"
+ASSETS = ROOT / "src" / "NekoPKG" / "Assets"
 
 SIGNATURE = b"\x89PNG\r\n\x1a\n"
 KEEP_CHUNKS = {b"IHDR", b"PLTE", b"IDAT", b"IEND", b"tRNS"}

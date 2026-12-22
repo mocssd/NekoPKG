@@ -4,7 +4,7 @@ using System.Windows;
 using System.Windows.Input;
 using NekoPKG.Services;
 
-namespace NekoPKG;
+namespace NekoPKG.Views;
 
 public partial class RepkgUpdateDialog : Window
 {

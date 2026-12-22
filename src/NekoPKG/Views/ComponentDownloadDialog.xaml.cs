@@ -6,7 +6,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using NekoPKG.Services;
 
-namespace NekoPKG;
+namespace NekoPKG.Views;
 
 public partial class ComponentDownloadDialog : Window
 {

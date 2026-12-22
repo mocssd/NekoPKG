@@ -1,5 +1,5 @@
 <!-- NekoPKG · Copyright (c) 2026 mocssd · CC BY-NC 4.0 · https://github.com/mocssd/NekoPKG -->
-<Window x:Class="NekoPKG.ComponentDownloadDialog"
+<Window x:Class="NekoPKG.Views.ComponentDownloadDialog"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="获取核心组件 RePKG.exe"
