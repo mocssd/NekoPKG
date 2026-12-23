@@ -30,7 +30,6 @@ public partial class MainWindow : Window
     private ScanResult? _scan;
     private ThirdPartyCheckResult? _lastEngineCheck;
     private UpdateCheckResult? _lastUpdateResult;
-    private WallpaperItem? _selected;
     private string _typeFilter = "all";
     private string _currentPageTag = "library";
     private bool _busy;
@@ -527,7 +526,7 @@ public partial class MainWindow : Window
             _scan = scan;
             ExtractionLogBuffer.Add("scan", F("Toast.ScanDone", scan.Wallpapers.Count, scan.SceneCount));
 
-            _selected = null;
+            foreach (var item in _items) item.IsSelected = false;
             _items.Clear();
             foreach (var item in scan.Wallpapers)
                 _items.Add(item);
@@ -942,21 +941,38 @@ public partial class MainWindow : Window
     {
         if (_busy) return;
         if (sender is FrameworkElement fe && fe.DataContext is WallpaperItem item)
-            SelectItem(item);
+            ToggleItemSelection(item);
     }
 
-    private void SelectItem(WallpaperItem item)
+    private void ToggleItemSelection(WallpaperItem item)
     {
-        if (_selected != null) _selected.IsSelected = false;
-        _selected = item;
-        _selected.IsSelected = true;
+        item.IsSelected = !item.IsSelected;
         UpdateSelectionUi();
+    }
+
+    private List<WallpaperItem> GetSelectedItems()
+        => _items.Where(i => i.IsSelected).ToList();
+
+    private List<WallpaperItem> GetSelectedExtractableItems()
+        => GetSelectedItems().Where(i => i.CanExtract).ToList();
+
+    private void ClearSelection()
+    {
+        bool changed = false;
+        foreach (var item in _items)
+        {
+            if (!item.IsSelected) continue;
+            item.IsSelected = false;
+            changed = true;
+        }
+        if (changed) UpdateSelectionUi();
     }
 
     private void UpdateSelectionUi()
     {
         if (NoSelectionPanel == null) return;
-        if (_selected == null)
+        var selected = GetSelectedItems();
+        if (selected.Count == 0)
         {
             NoSelectionPanel.Visibility = Visibility.Visible;
             SelectedPanel.Visibility = Visibility.Collapsed;
@@ -967,23 +983,28 @@ public partial class MainWindow : Window
         NoSelectionPanel.Visibility = Visibility.Collapsed;
         SelectedPanel.Visibility = Visibility.Visible;
 
-        var item = _selected;
-        TxtSelTitle.Text = item.Title;
-        TxtSelTitle.ToolTip = item.Title;
-        TxtSelMeta.Text = $"{item.TypeLabel} · {item.Subtitle}";
-        SelPreviewBrush.ImageSource = item.Preview;
+        var primary = selected[0];
+        SelPreviewBrush.ImageSource = primary.Preview;
 
-        string target = GetItemOutputPath(item);
-        TxtActionOut.Text = target;
-        TxtActionOut.ToolTip = target;
-
-        bool can = item.CanExtract;
-        BtnExtract.ToolTip = can
-            ? T("Lib.Tip.Extract.Can")
-            : T(item.Type == "scene" ? "Lib.Tip.Extract.NoPkg" : "Lib.Tip.Extract.NotScene");
-        BtnImport.ToolTip = can
-            ? T("Lib.Tip.Import.Can")
-            : T("Lib.Tip.Import.Not");
+        if (selected.Count == 1)
+        {
+            TxtSelTitle.Text = primary.Title;
+            TxtSelTitle.ToolTip = primary.Title;
+            TxtSelMeta.Text = $"{primary.TypeLabel} · {primary.Subtitle}";
+            string target = GetItemOutputPath(primary);
+            TxtActionOut.Text = target;
+            TxtActionOut.ToolTip = target;
+        }
+        else
+        {
+            int extractableCount = selected.Count(i => i.CanExtract);
+            TxtSelTitle.Text = F("Lib.SelectedCountFormat", selected.Count);
+            TxtSelTitle.ToolTip = string.Join("\n", selected.Take(10).Select(i => i.Title)) +
+                (selected.Count > 10 ? "\n…" : "");
+            TxtSelMeta.Text = F("Lib.SelectedMetaFormat", extractableCount);
+            TxtActionOut.Text = _settings.OutputDirectory;
+            TxtActionOut.ToolTip = _settings.OutputDirectory;
+        }
 
         UpdateActionButtonsEnabled();
     }
@@ -998,13 +1019,33 @@ public partial class MainWindow : Window
         BtnPkgExtract.IsEnabled = !_busy;
         BtnPkgOpenOut.IsEnabled = !_busy;
 
-        if (_selected != null)
+        var selected = GetSelectedItems();
+        if (selected.Count > 0)
         {
-            bool can = _selected.CanExtract;
-            BtnExtract.IsEnabled = !_busy && can;
-            BtnAddQueue.IsEnabled = !_busy && can;
-            BtnImport.IsEnabled = !_busy && can && !_queueRunning;
-            BtnOpenSource.IsEnabled = !_busy && Directory.Exists(_selected.FolderPath);
+            var extractable = selected.Where(i => i.CanExtract).ToList();
+            bool canExtractAny = extractable.Count > 0;
+            BtnExtract.IsEnabled = !_busy && canExtractAny;
+            BtnAddQueue.IsEnabled = !_busy && canExtractAny;
+            BtnImport.IsEnabled = !_busy && selected.Count == 1 && canExtractAny && !_queueRunning;
+            BtnOpenSource.IsEnabled = !_busy && selected.Count == 1 && Directory.Exists(selected[0].FolderPath);
+
+            if (selected.Count == 1)
+            {
+                var item = selected[0];
+                BtnAddQueue.ToolTip = null;
+                BtnExtract.ToolTip = item.CanExtract
+                    ? T("Lib.Tip.Extract.Can")
+                    : T(item.Type == "scene" ? "Lib.Tip.Extract.NoPkg" : "Lib.Tip.Extract.NotScene");
+                BtnImport.ToolTip = item.CanExtract
+                    ? T("Lib.Tip.Import.Can")
+                    : T("Lib.Tip.Import.Not");
+            }
+            else
+            {
+                BtnExtract.ToolTip = F("Lib.Tip.Extract.Multi", extractable.Count);
+                BtnAddQueue.ToolTip = F("Lib.Tip.AddQueue.Multi", extractable.Count);
+                BtnImport.ToolTip = T("Lib.Tip.Import.Multi");
+            }
         }
         else
         {
@@ -1012,6 +1053,9 @@ public partial class MainWindow : Window
             BtnAddQueue.IsEnabled = false;
             BtnImport.IsEnabled = false;
             BtnOpenSource.IsEnabled = false;
+            BtnAddQueue.ToolTip = null;
+            BtnExtract.ToolTip = null;
+            BtnImport.ToolTip = null;
         }
     }
 
@@ -1028,8 +1072,9 @@ public partial class MainWindow : Window
 
     private void OpenSource_Click(object sender, RoutedEventArgs e)
     {
-        if (_selected != null && Directory.Exists(_selected.FolderPath))
-            OpenFolder(_selected.FolderPath);
+        var selected = GetSelectedItems();
+        if (selected.Count == 1 && Directory.Exists(selected[0].FolderPath))
+            OpenFolder(selected[0].FolderPath);
     }
 
     private void BrowseOutput_Click(object sender, RoutedEventArgs e)
@@ -1046,7 +1091,7 @@ public partial class MainWindow : Window
             _settings.OutputDirectory = dlg.FolderName;
             _settings.Save();
             UpdateOutputPathUi();
-            if (_selected != null) UpdateSelectionUi();
+            if (GetSelectedItems().Count > 0) UpdateSelectionUi();
             ShowToast(T("Toast.OutputUpdated"), false);
         }
     }
@@ -1093,44 +1138,71 @@ public partial class MainWindow : Window
 
     private void AddToQueue_Click(object sender, RoutedEventArgs e)
     {
-        if (_busy || _selected == null) return;
-        if (!_selected.CanExtract)
+        if (_busy) return;
+        var extractable = GetSelectedExtractableItems();
+        if (extractable.Count == 0)
         {
             ShowToast(T("Toast.NotScene"), false);
             return;
         }
-        if (HasActiveLibraryJob(_selected.Id))
+
+        var pending = extractable.Where(i => !HasActiveLibraryJob(i.Id)).ToList();
+        if (pending.Count == 0)
         {
             ShowToast(T("Queue.Toast.AlreadyQueued"), false);
             return;
         }
-        var job = CreateLibraryJob(_selected);
-        _jobs.Add(job);
+
+        foreach (var item in pending)
+            _jobs.Add(CreateLibraryJob(item));
         UpdateQueueUi();
-        ShowToast(F("Queue.Toast.AddedSingle", job.Title), false);
+        ClearSelection();
+        ShowToast(
+            pending.Count == 1
+                ? F("Queue.Toast.AddedManualSingle", pending[0].Title)
+                : F("Queue.Toast.AddedManual", pending.Count),
+            false);
     }
 
     private async void ExtractSelected_Click(object sender, RoutedEventArgs e)
     {
-        if (_busy || _selected == null) return;
-        if (!_selected.CanExtract)
+        if (_busy) return;
+        var extractable = GetSelectedExtractableItems();
+        if (extractable.Count == 0)
         {
             ShowToast(T("Toast.NotScene"), false);
             return;
         }
-        if (HasActiveLibraryJob(_selected.Id))
+
+        var pending = extractable.Where(i => !HasActiveLibraryJob(i.Id)).ToList();
+        if (pending.Count == 0)
         {
             SwitchPage("queue");
             ShowToast(T("Queue.Toast.AlreadyQueued"), false);
             return;
         }
-        var job = CreateLibraryJob(_selected);
-        _jobs.Add(job);
+
+        if (!AppMessageDialog.Confirm(
+                this,
+                T("Queue.Confirm.SelectedTitle"),
+                F("Queue.Confirm.SelectedBody", pending.Count, _settings.OutputDirectory),
+                T("Dialog.Continue"),
+                T("Common.Cancel"),
+                AppMessageTone.Question))
+            return;
+
+        foreach (var item in pending)
+            _jobs.Add(CreateLibraryJob(item));
         UpdateQueueUi();
+        ClearSelection();
         SwitchPage("queue");
         if (_queueRunning)
         {
-            ShowToast(F("Queue.Toast.AddedSingle", job.Title), false);
+            ShowToast(
+                pending.Count == 1
+                    ? F("Queue.Toast.AddedSingle", pending[0].Title)
+                    : F("Queue.Toast.Added", pending.Count),
+                false);
             return;
         }
         await StartQueueIfNeededAsync();
@@ -1649,8 +1721,9 @@ public partial class MainWindow : Window
 
     private async void ImportToEditor_Click(object sender, RoutedEventArgs e)
     {
-        if (_busy || _queueRunning || _selected == null) return;
-        var item = _selected;
+        var selected = GetSelectedItems();
+        if (_busy || _queueRunning || selected.Count != 1) return;
+        var item = selected[0];
         if (!item.CanExtract)
         {
             ShowToast(T("Toast.ImportOnlyScene"), false);
