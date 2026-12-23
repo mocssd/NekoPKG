@@ -11,7 +11,8 @@ NekoPKG 是一个 Windows 桌面工具，用于扫描 Wallpaper Engine 创意工
 ### 主要功能
 
 - **壁纸库**：自动扫描 Steam / Wallpaper Engine 创意工坊订阅；支持全部 / 场景 / 视频 / 网页 / 其他分类、关键词搜索、打开源目录与导入壁纸编辑器。
-- **批处理队列**：提取单张、全部场景或手动 PKG 时自动加入队列，按顺序执行并显示逐项进度与总体进度条；支持取消当前任务、重试失败项、清理已完成项，队列运行时仍可继续添加任务。
+- **批处理队列**：提取单张、全部场景或手动 PKG 时自动加入队列，按顺序执行并显示逐项进度与总体进度条；支持取消当前任务、重试失败项、清理已完成项，队列运行时仍可继续添加任务。队列全部成功后弹出完成窗口，显示成功项数、图片数、用时与输出目录，并可一键打开输出目录。
+- **统一的内部主题弹窗**：消息与确认提示统一使用应用内主题弹窗，适配浅色 / 深色主题与中英文界面；全部提取确认、手动输出覆盖确认、多文件确认和未处理错误提示不再使用系统默认弹窗。
 - **提取失败提示与诊断包**：提取失败时弹出说明窗口，展示失败项、输入/输出路径与错误原因，可一键重试失败项或导出诊断包。诊断包 ZIP 全程在本机生成、不会自动上传，包含报告、设置、扫描日志、队列与提取日志，便于排查问题。
 - **PKG / MPKG 手动提取**：支持点击或拖拽一个或多个 `.pkg` / `.mpkg` 文件；`.mpkg` 会先复制为临时 `.pkg` 处理，不修改原文件。多文件时按文件名输出到各自子目录。
 - **仅保留图片**：提取后仅清理本次新生成的中间文件，不删除输出目录中原有文件（可在设置中关闭；导入壁纸编辑器时保留完整工程文件）。
@@ -82,7 +83,9 @@ NekoPKG/
 │  ├─ App.xaml / App.xaml.cs       入口与首次启动许可门禁
 │  ├─ MainWindow.xaml(.cs)         主界面
 │  ├─ app.manifest
-│  ├─ Views/                       许可、更新、组件提示、下载与提取失败弹窗
+│  ├─ Views/                       许可、更新、组件提示、下载、内部消息与提取结果弹窗
+│  │  ├─ AppMessageDialog.xaml(.cs)
+│  │  ├─ BatchCompletedDialog.xaml(.cs)
 │  │  ├─ ComponentDownloadDialog.xaml(.cs)
 │  │  ├─ EulaDialog.xaml(.cs)
 │  │  ├─ ExtractionFailedDialog.xaml(.cs)
@@ -121,7 +124,8 @@ Current version: **v1.2.0**
 ### Features
 
 - **Wallpaper library**: scans Steam / Wallpaper Engine Workshop subscriptions, with category filters (All / Scene / Video / Web / Other), keyword search, open-source-folder and import-to-editor actions.
-- **Batch queue**: extracting one scene, all scenes or manual PKG files adds them to a sequential queue with per-item and overall progress bars. Cancel the current job, retry failed items and clear finished entries; new jobs can still be added while the queue runs.
+- **Batch queue**: extracting one scene, all scenes or manual PKG files adds them to a sequential queue with per-item and overall progress bars. Cancel the current job, retry failed items and clear finished entries; new jobs can still be added while the queue runs. When every job succeeds, a completion dialog shows the completed count, image count, elapsed time and output folder, with a button to open the output folder directly.
+- **Consistent in-app dialogs**: message and confirmation prompts use themed in-app dialogs that match light/dark themes and the Chinese/English UI. Extract-all confirmation, manual output overwrite confirmation, multi-file confirmation and unhandled-error notices no longer use the default system message box.
 - **Extraction failure dialog and diagnostic bundle**: when extraction fails, a dialog lists the failed items, input/output paths and error reasons, and offers retry or diagnostic export. The ZIP bundle is generated locally and never uploaded automatically; it contains a report, settings, scan log, queue and extraction logs.
 - **Manual PKG / MPKG extraction**: click or drop one or more `.pkg` / `.mpkg` files. `.mpkg` files are copied to a temporary `.pkg` first, leaving the original unchanged. Multiple files are extracted into per-file subfolders.
 - **Images only**: after extraction, removes only intermediate files created by that extraction and never deletes pre-existing files in the output directory (can be disabled in Settings; importing to the wallpaper editor keeps the full project).

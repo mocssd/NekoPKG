@@ -1146,13 +1146,14 @@ public partial class MainWindow : Window
             return;
         }
 
-        var confirm = MessageBox.Show(
-            this,
-            F("Queue.Confirm.AllBody", scenes.Count, _settings.OutputDirectory),
-            T("Queue.Confirm.AllTitle"),
-            MessageBoxButton.YesNo,
-            MessageBoxImage.Question);
-        if (confirm != MessageBoxResult.Yes) return;
+        if (!AppMessageDialog.Confirm(
+                this,
+                T("Queue.Confirm.AllTitle"),
+                F("Queue.Confirm.AllBody", scenes.Count, _settings.OutputDirectory),
+                T("Dialog.Continue"),
+                T("Common.Cancel"),
+                AppMessageTone.Question))
+            return;
 
         int added = 0;
         foreach (var item in scenes)
@@ -1305,6 +1306,7 @@ public partial class MainWindow : Window
         var queueCt = _extractCts.Token;
         var sw = Stopwatch.StartNew();
         bool canceledByUser = false;
+        var runJobs = new List<ExtractionJob>();
 
         SwitchPage("queue");
         UpdateQueueUi();
@@ -1315,6 +1317,7 @@ public partial class MainWindow : Window
             {
                 var job = _jobs.FirstOrDefault(j => j.Status == ExtractionJobStatus.Waiting);
                 if (job == null) break;
+                runJobs.Add(job);
 
                 _currentJob = job;
                 job.Status = ExtractionJobStatus.Running;
@@ -1425,25 +1428,74 @@ public partial class MainWindow : Window
             return;
         }
 
-        int totalCompleted = _jobs.Count(j => j.Status == ExtractionJobStatus.Completed);
-        int totalFailed = _jobs.Count(j => j.Status == ExtractionJobStatus.Failed);
-        int totalImages = _jobs.Where(j => j.Status == ExtractionJobStatus.Completed).Sum(j => j.ImageCount);
+        var runCompleted = runJobs.Where(j => j.Status == ExtractionJobStatus.Completed).ToList();
+        var runFailed = runJobs.Where(j => j.Status == ExtractionJobStatus.Failed).ToList();
 
-        if (totalFailed == 0)
+        if (runFailed.Count == 0)
         {
-            if (totalCompleted > 0)
+            if (runCompleted.Count > 0)
             {
-                string msg = F("Queue.Toast.AllDone", totalCompleted, totalImages, sw.Elapsed.TotalSeconds.ToString("0.#"));
-                ShowToast(msg, true, _settings.OutputDirectory);
+                double elapsedSeconds = sw.Elapsed.TotalSeconds;
+                string outputRoot = FindCommonOutputDirectory(runCompleted);
+                int totalImages = runCompleted.Sum(j => j.ImageCount);
+                var doneDialog = new BatchCompletedDialog(runCompleted.Count, totalImages, elapsedSeconds, outputRoot)
+                {
+                    Owner = this
+                };
+                doneDialog.ShowDialog();
+                if (doneDialog.OpenFolderRequested)
+                    OpenFolder(outputRoot);
+
+                string msg = F("Queue.Toast.AllDone", runCompleted.Count, totalImages, elapsedSeconds.ToString("0.#"));
+                ShowToast(msg, true, outputRoot);
             }
             return;
         }
 
-        var failures = _jobs
-            .Where(j => j.Status == ExtractionJobStatus.Failed)
+        var failures = runFailed
             .Select(j => new ExtractionFailureInfo(j.Title, j.InputPath, j.OutputDirectory, j.ErrorMessage))
             .ToList();
         await ShowFailureDialogAsync(failures, canRetry: true, fromQueue: true);
+    }
+
+    private string FindCommonOutputDirectory(IReadOnlyList<ExtractionJob> jobs)
+    {
+        if (jobs.Count == 0) return _settings.OutputDirectory;
+        if (jobs.Count == 1) return jobs[0].OutputDirectory;
+
+        var dirs = new List<string>();
+        foreach (var job in jobs)
+        {
+            try
+            {
+                dirs.Add(Path.GetFullPath(job.OutputDirectory));
+            }
+            catch
+            {
+                return _settings.OutputDirectory;
+            }
+        }
+
+        string? common = dirs[0];
+        foreach (var dir in dirs.Skip(1))
+        {
+            while (common != null && !IsSameOrAncestorDirectory(common, dir))
+                common = Directory.GetParent(common)?.FullName;
+            if (common == null) return _settings.OutputDirectory;
+        }
+
+        return !string.IsNullOrWhiteSpace(common) && Directory.Exists(common)
+            ? common
+            : _settings.OutputDirectory;
+    }
+
+    private static bool IsSameOrAncestorDirectory(string ancestor, string path)
+    {
+        if (string.Equals(ancestor, path, StringComparison.OrdinalIgnoreCase)) return true;
+        string prefix = ancestor.EndsWith(Path.DirectorySeparatorChar)
+            ? ancestor
+            : ancestor + Path.DirectorySeparatorChar;
+        return path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase);
     }
 
     private void UpdateQueueProgressUi()
@@ -1883,13 +1935,14 @@ public partial class MainWindow : Window
                 string cleanupNote = onlyImages
                     ? T("Pkg.Confirm.OutputNote.ImagesOnly")
                     : T("Pkg.Confirm.OutputNote.Full");
-                var confirm = MessageBox.Show(
+                var confirm = AppMessageDialog.Confirm(
                     this,
-                    F("Pkg.Confirm.OutputBody", outRoot, cleanupNote),
                     T("Pkg.Confirm.OutputTitle"),
-                    MessageBoxButton.YesNo,
-                    MessageBoxImage.Warning);
-                if (confirm != MessageBoxResult.Yes) return;
+                    F("Pkg.Confirm.OutputBody", outRoot, cleanupNote),
+                    T("Dialog.Continue"),
+                    T("Common.Cancel"),
+                    AppMessageTone.Warning);
+                if (!confirm) return;
             }
         }
         else
@@ -1899,13 +1952,14 @@ public partial class MainWindow : Window
                 SetPkgStatus("Pkg.Status.NeedFile");
                 return;
             }
-            var confirm = MessageBox.Show(
+            var confirm = AppMessageDialog.Confirm(
                 this,
-                F("Pkg.Multi.ConfirmBody", _pkgFiles.Count),
                 T("Pkg.Multi.ConfirmTitle"),
-                MessageBoxButton.YesNo,
-                MessageBoxImage.Question);
-            if (confirm != MessageBoxResult.Yes) return;
+                F("Pkg.Multi.ConfirmBody", _pkgFiles.Count),
+                T("Dialog.Continue"),
+                T("Common.Cancel"),
+                AppMessageTone.Question);
+            if (!confirm) return;
         }
 
         var jobs = new List<ExtractionJob>();

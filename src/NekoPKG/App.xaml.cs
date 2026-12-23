@@ -44,11 +44,21 @@ public partial class App : Application
 
     private void OnUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
     {
-        MessageBox.Show(
-            LocalizationService.F("App.UnhandledException", e.Exception.Message),
-            "NekoPKG",
-            MessageBoxButton.OK,
-            MessageBoxImage.Warning);
         e.Handled = true;
+        try
+        {
+            var owner = MainWindow is { IsVisible: true } window ? window : null;
+            AppMessageDialog.ShowMessage(
+                owner,
+                LocalizationService.T("Dialog.ErrorTitle"),
+                LocalizationService.F("App.UnhandledException", e.Exception.Message),
+                LocalizationService.T("Dialog.GotIt"),
+                AppMessageTone.Warning,
+                LocalizationService.T("Dialog.ErrorSubtitle"));
+        }
+        catch
+        {
+            // 弹窗异常时不再抛出新的未处理异常，尽量保持程序运行
+        }
     }
 }
