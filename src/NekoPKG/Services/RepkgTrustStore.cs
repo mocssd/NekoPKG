@@ -90,9 +90,9 @@ public static class RepkgTrustStore
     {
         string version = GitHubUpdateService.NormalizeVersion(record.Version);
         if (string.IsNullOrWhiteSpace(version) || !IsSha256(record.ExeSha256))
-            throw new InvalidOperationException("本地可信记录内容无效，已拒绝写入。");
+            throw new InvalidOperationException(LocalizationService.T("Trust.InvalidContent"));
         if (!string.IsNullOrWhiteSpace(record.ArchiveSha256) && !IsSha256(record.ArchiveSha256))
-            throw new InvalidOperationException("本地可信记录中的压缩包哈希无效，已拒绝写入。");
+            throw new InvalidOperationException(LocalizationService.T("Trust.InvalidArchiveHash"));
 
         record.Version = version;
         record.ExeSha256 = record.ExeSha256.ToUpperInvariant();

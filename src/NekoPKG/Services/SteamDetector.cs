@@ -22,8 +22,8 @@ public sealed class ScanResult
     public bool WallpaperEngineFound => !string.IsNullOrWhiteSpace(WallpaperEnginePath);
     public bool WorkshopFound => WorkshopPaths.Count > 0;
 
-    public string ShortSteamRoot => SteamRoots.FirstOrDefault() ?? "未找到";
-    public string ShortWorkshopPath => WorkshopPaths.FirstOrDefault() ?? "未找到";
+    public string ShortSteamRoot => SteamRoots.FirstOrDefault() ?? LocalizationService.T("Diag.NotFound");
+    public string ShortWorkshopPath => WorkshopPaths.FirstOrDefault() ?? LocalizationService.T("Diag.NotFound");
 }
 
 /// <summary>
@@ -44,23 +44,23 @@ public static class SteamDetector
         var result = new ScanResult();
         var logs = result.Logs;
 
-        logs.Add("开始检测 Wallpaper Engine 环境…");
+        logs.Add(LocalizationService.T("Scan.Start"));
 
         // ---- 0. 手动指定优先 ----
         if (!string.IsNullOrWhiteSpace(customPath))
         {
             result.ManualOverrideUsed = true;
-            logs.Add($"使用手动指定目录：{customPath}");
+            logs.Add(LocalizationService.F("Scan.UseCustom", customPath));
             var (ws, we) = ResolveCustomPath(customPath, logs);
             if (ws != null && Directory.Exists(ws) && !result.WorkshopPaths.Contains(ws, StringComparer.OrdinalIgnoreCase))
                 result.WorkshopPaths.Add(ws);
             if (we != null && Directory.Exists(we))
             {
                 result.WallpaperEnginePath ??= we;
-                LogWallpaperEngine(result, we, "手动指定");
+                LogWallpaperEngine(result, we, LocalizationService.T("Scan.Source.Manual"));
             }
             if (ws == null && we == null)
-                logs.Add("…手动指定目录无法识别为 Wallpaper Engine / 创意工坊 / Steam 库路径，将继续自动检测");
+                logs.Add(LocalizationService.T("Scan.CustomUnrecognized"));
         }
 
         // ---- 1. 定位 Steam 根目录 ----
@@ -88,7 +88,7 @@ public static class SteamDetector
             {
                 var exe = proc.MainModule?.FileName;
                 if (!string.IsNullOrWhiteSpace(exe))
-                    AddRoot(Path.GetDirectoryName(exe), "运行中的 steam 进程");
+                    AddRoot(Path.GetDirectoryName(exe), LocalizationService.T("Scan.Source.RunningSteam"));
             }
             catch { /* 权限不足时忽略 */ }
             finally { proc.Dispose(); }
@@ -101,28 +101,29 @@ public static class SteamDetector
         AddRoot(ReadRegistryString(RegistryHive.LocalMachine, @"SOFTWARE\Valve\Steam", "InstallPath"), "HKLM\\SOFTWARE\\Valve\\Steam");
 
         // 1c. 环境变量常见目录
-        AddRoot(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "Steam"), "Program Files (x86) 默认目录");
-        AddRoot(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Steam"), "Program Files 默认目录");
+        AddRoot(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "Steam"), LocalizationService.T("Scan.Source.DefaultX86"));
+        AddRoot(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Steam"), LocalizationService.T("Scan.Source.DefaultX64"));
 
         // 1d. 各固定磁盘的常见候选目录
         foreach (var drive in SafeGetFixedDrives())
         {
-            AddRoot(Path.Combine(drive, "Steam"), $"{drive} 候选目录");
-            AddRoot(Path.Combine(drive, "Program Files", "Steam"), $"{drive} 候选目录");
-            AddRoot(Path.Combine(drive, "Program Files (x86)", "Steam"), $"{drive} 候选目录");
-            AddRoot(Path.Combine(drive, "Games", "Steam"), $"{drive} 候选目录");
+            string candidateSource = LocalizationService.F("Scan.Source.Candidate", drive);
+            AddRoot(Path.Combine(drive, "Steam"), candidateSource);
+            AddRoot(Path.Combine(drive, "Program Files", "Steam"), candidateSource);
+            AddRoot(Path.Combine(drive, "Program Files (x86)", "Steam"), candidateSource);
+            AddRoot(Path.Combine(drive, "Games", "Steam"), candidateSource);
         }
 
         result.SteamRoots.AddRange(roots);
         if (roots.Count > 0)
         {
-            logs.Add($"已定位 Steam 根目录（{roots.Count} 个）：");
+            logs.Add(LocalizationService.F("Scan.RootsFound", roots.Count));
             foreach (var r in roots)
-                logs.Add($"  · {r}（来源：{rootSources[r]}）");
+                logs.Add(LocalizationService.F("Scan.RootItem", r, rootSources[r]));
         }
         else
         {
-            logs.Add("未通过进程 / 注册表 / 常见路径找到 Steam 根目录");
+            logs.Add(LocalizationService.T("Scan.NoRoots"));
         }
 
         // ---- 2. 汇总 Steam 库 ----
@@ -134,18 +135,18 @@ public static class SteamDetector
             if (string.IsNullOrWhiteSpace(normalized) || !Directory.Exists(normalized)) return;
             if (libraries.Contains(normalized, StringComparer.OrdinalIgnoreCase)) return;
             libraries.Add(normalized);
-            logs.Add($"  + 发现 Steam 库：{normalized}（{source}）");
+            logs.Add(LocalizationService.F("Scan.LibraryFound", normalized, source));
         }
 
         foreach (var root in roots)
         {
-            AddLibrary(root, "Steam 根目录");
+            AddLibrary(root, LocalizationService.T("Scan.Source.SteamRoot"));
             var vdf1 = Path.Combine(root, "steamapps", "libraryfolders.vdf");
             var vdf2 = Path.Combine(root, "config", "libraryfolders.vdf");
             foreach (var vdf in new[] { vdf1, vdf2 })
             {
                 if (!File.Exists(vdf)) continue;
-                logs.Add($"解析库配置：{vdf}");
+                logs.Add(LocalizationService.F("Scan.ParseVdf", vdf));
                 foreach (var lib in VdfParser.ParseLibraryFolders(vdf))
                     AddLibrary(lib, Path.GetFileName(vdf));
             }
@@ -166,20 +167,20 @@ public static class SteamDetector
                 if (File.Exists(vdf))
                 {
                     foreach (var lib in VdfParser.ParseLibraryFolders(vdf))
-                        AddLibrary(lib, "磁盘兜底 vdf");
+                        AddLibrary(lib, LocalizationService.T("Scan.Source.DiskVdf"));
                 }
-                AddLibrary(candidate, "磁盘兜底目录");
+                AddLibrary(candidate, LocalizationService.T("Scan.Source.DiskDir"));
             }
         }
 
         result.Libraries.AddRange(libraries);
         if (libraries.Count > 0)
         {
-            logs.Add($"Steam 库合计：{libraries.Count} 个");
+            logs.Add(LocalizationService.F("Scan.LibrariesTotal", libraries.Count));
         }
         else
         {
-            logs.Add("未发现任何 Steam 库（steamapps 目录）");
+            logs.Add(LocalizationService.T("Scan.NoLibraries"));
         }
 
         // ---- 3. 定位 Wallpaper Engine（通过 appmanifest_431960.acf，不依赖旧卸载键）----
@@ -194,7 +195,7 @@ public static class SteamDetector
                 var installDir = appState.GetString("installdir") ?? "wallpaper_engine";
                 var build = appState.GetString("buildid");
                 var wePath = Path.Combine(lib, "steamapps", "common", installDir);
-                logs.Add($"读取应用清单：{manifest}");
+                logs.Add(LocalizationService.F("Scan.ReadManifest", manifest));
                 if (Directory.Exists(wePath))
                 {
                     if (result.WallpaperEnginePath == null)
@@ -206,12 +207,12 @@ public static class SteamDetector
                 }
                 else
                 {
-                    logs.Add($"  ! 清单指向的目录不存在：{wePath}");
+                    logs.Add(LocalizationService.F("Scan.ManifestDirMissing", wePath));
                 }
             }
             catch (Exception ex)
             {
-                logs.Add($"  ! 解析 {manifest} 失败：{ex.Message}");
+                logs.Add(LocalizationService.F("Scan.ManifestParseFail", manifest, ex.Message));
             }
         }
 
@@ -231,7 +232,7 @@ public static class SteamDetector
                             if (dir != null && Directory.Exists(dir))
                             {
                                 result.WallpaperEnginePath = dir;
-                                LogWallpaperEngine(result, dir, $"运行中的 {name} 进程");
+                                LogWallpaperEngine(result, dir, LocalizationService.F("Scan.Source.RunningProcess", name));
                                 break;
                             }
                         }
@@ -262,7 +263,7 @@ public static class SteamDetector
                         if (!string.IsNullOrWhiteSpace(loc) && Directory.Exists(loc))
                         {
                             result.WallpaperEnginePath = VdfParser.NormalizePath(loc);
-                            LogWallpaperEngine(result, result.WallpaperEnginePath, "卸载注册表线索（兜底）");
+                            LogWallpaperEngine(result, result.WallpaperEnginePath, LocalizationService.T("Scan.Source.Uninstall"));
                             break;
                         }
                     }
@@ -280,10 +281,10 @@ public static class SteamDetector
                 using var key = Registry.LocalMachine.OpenSubKey(
                     @"SOFTWARE\WOW6432Node\Valve\Steam\Apps\" + WallpaperAppId);
                 if (key != null)
-                    logs.Add("提示：检测到 HKLM\\SOFTWARE\\WOW6432Node\\Valve\\Steam\\Apps\\431960（仅作辅助线索）");
+                    logs.Add(LocalizationService.T("Scan.AppsHint"));
             }
             catch { }
-            logs.Add("未找到 Wallpaper Engine 安装目录（appmanifest / 进程 / 手动目录均未命中）");
+            logs.Add(LocalizationService.T("Scan.WeNotFound"));
         }
         else if (result.WallpaperEnginePath != null)
         {
@@ -297,7 +298,7 @@ public static class SteamDetector
                     {
                         var v = File.ReadAllText(versionJson);
                         if (v.Length > 160) v = v[..160];
-                        logs.Add($"Wallpaper Engine version.json：{v.Replace("\r", " ").Replace("\n", " ")}");
+                        logs.Add(LocalizationService.F("Scan.VersionJson", v.Replace("\r", " ").Replace("\n", " ")));
                     }
                 }
                 catch { }
@@ -311,7 +312,7 @@ public static class SteamDetector
             if (Directory.Exists(ws) && !result.WorkshopPaths.Contains(ws, StringComparer.OrdinalIgnoreCase))
             {
                 result.WorkshopPaths.Add(ws);
-                logs.Add($"发现创意工坊目录：{ws}");
+                logs.Add(LocalizationService.F("Scan.WorkshopFound", ws));
             }
         }
 
@@ -322,13 +323,13 @@ public static class SteamDetector
                 !result.WorkshopPaths.Contains(derived, StringComparer.OrdinalIgnoreCase))
             {
                 result.WorkshopPaths.Add(derived);
-                logs.Add($"从 Wallpaper Engine 目录推导创意工坊目录：{derived}");
+                logs.Add(LocalizationService.F("Scan.WorkshopDerived", derived));
             }
         }
 
         if (result.WorkshopPaths.Count == 0)
         {
-            logs.Add("未发现任何创意工坊目录（steamapps\\workshop\\content\\431960）");
+            logs.Add(LocalizationService.T("Scan.NoWorkshop"));
         }
 
         // ---- 5. 扫描壁纸 ----
@@ -337,13 +338,13 @@ public static class SteamDetector
             result.Wallpapers.AddRange(WorkshopScanner.Scan(result.WorkshopPaths, result.WallpaperEnginePath, logs));
         }
 
-        logs.Add("环境检测结束。");
+        logs.Add(LocalizationService.T("Scan.End"));
         return result;
     }
 
     private static void LogWallpaperEngine(ScanResult result, string path, string source)
     {
-        result.Logs.Add($"已定位 Wallpaper Engine：{path}（来源：{source}）");
+        result.Logs.Add(LocalizationService.F("Scan.WeFound", path, source));
     }
 
     private static void AddRootFromExe(string? exePath, string source, Action<string?, string> addRoot)
@@ -429,7 +430,7 @@ public static class SteamDetector
         var p = VdfParser.NormalizePath(raw);
         if (string.IsNullOrWhiteSpace(p) || !Directory.Exists(p))
         {
-            logs.Add("…手动指定目录不存在");
+            logs.Add(LocalizationService.T("Scan.CustomMissing"));
             return (null, null);
         }
 
@@ -439,7 +440,7 @@ public static class SteamDetector
         if (leaf.Equals(WallpaperAppId, StringComparison.OrdinalIgnoreCase))
         {
             var we = FindWeFromWorkshop(p);
-            logs.Add($"…识别为创意工坊目录 431960：{p}");
+            logs.Add(LocalizationService.F("Scan.CustomWorkshop", p));
             return (p, we);
         }
 
@@ -449,7 +450,7 @@ public static class SteamDetector
             File.Exists(Path.Combine(p, "wallpaper32.exe")))
         {
             var ws = DeriveWorkshopFromWe(p);
-            logs.Add($"…识别为 Wallpaper Engine 安装目录：{p}");
+            logs.Add(LocalizationService.F("Scan.CustomWe", p));
             return (ws, p);
         }
 
@@ -476,7 +477,7 @@ public static class SteamDetector
         if (leaf.Equals("myprojects", StringComparison.OrdinalIgnoreCase))
             return (null, null);
 
-        logs.Add("…目录存在但未匹配到 Wallpaper Engine 结构");
+        logs.Add(LocalizationService.T("Scan.CustomNoMatch"));
         return (null, null);
     }
 }

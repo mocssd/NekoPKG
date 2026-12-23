@@ -15,8 +15,9 @@ public partial class App : Application
         ShutdownMode = ShutdownMode.OnExplicitShutdown;
         DispatcherUnhandledException += OnUnhandledException;
 
-        // 先按设置应用主题，保证首次许可弹窗也跟随浅色/深色模式
+        // 先按设置应用主题与界面语言，保证首次许可弹窗也跟随主题/语言
         var settings = AppSettings.Load();
+        LocalizationService.Apply(settings.Language);
         ThemeManager.Apply(ThemeManager.ParseMode(settings.ThemeMode));
 
         // 首次使用（或免责声明版本更新后）必须先同意《使用许可与免责声明》
@@ -44,7 +45,7 @@ public partial class App : Application
     private void OnUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
     {
         MessageBox.Show(
-            "喵…程序遇到了一点小意外：\n\n" + e.Exception.Message,
+            LocalizationService.F("App.UnhandledException", e.Exception.Message),
             "NekoPKG",
             MessageBoxButton.OK,
             MessageBoxImage.Warning);

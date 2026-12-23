@@ -67,17 +67,17 @@ public static class GitHubUpdateService
             if (resp.StatusCode == HttpStatusCode.NotFound)
             {
                 return new UpdateCheckResult(UpdateStatus.NoRelease,
-                    "尚未发布 Release，或仓库地址尚未更新为最终地址。");
+                    LocalizationService.T("Update.Service.NoRelease"));
             }
             if (resp.StatusCode == HttpStatusCode.Forbidden)
             {
                 return new UpdateCheckResult(UpdateStatus.Failed,
-                    "GitHub API 访问受限（可能触发限流），请稍后再试。");
+                    LocalizationService.T("Update.Service.Forbidden"));
             }
             if (!resp.IsSuccessStatusCode)
             {
                 return new UpdateCheckResult(UpdateStatus.Failed,
-                    $"GitHub API 返回错误：{(int)resp.StatusCode} {resp.ReasonPhrase}");
+                    LocalizationService.F("Update.Service.HttpError", (int)resp.StatusCode, resp.ReasonPhrase ?? ""));
             }
 
             await using var stream = await resp.Content.ReadAsStreamAsync(ct);
@@ -86,19 +86,19 @@ public static class GitHubUpdateService
         }
         catch (TaskCanceledException)
         {
-            return new UpdateCheckResult(UpdateStatus.Failed, "检查更新超时（8 秒），请检查网络后重试。");
+            return new UpdateCheckResult(UpdateStatus.Failed, LocalizationService.T("Update.Service.Timeout"));
         }
         catch (HttpRequestException ex)
         {
-            return new UpdateCheckResult(UpdateStatus.Failed, "无法连接 GitHub：" + ex.Message);
+            return new UpdateCheckResult(UpdateStatus.Failed, LocalizationService.F("Update.Service.Unreachable", ex.Message));
         }
         catch (JsonException)
         {
-            return new UpdateCheckResult(UpdateStatus.Failed, "GitHub 返回的数据格式异常。");
+            return new UpdateCheckResult(UpdateStatus.Failed, LocalizationService.T("Update.Service.BadJson"));
         }
         catch (Exception ex)
         {
-            return new UpdateCheckResult(UpdateStatus.Failed, "检查更新失败：" + ex.Message);
+            return new UpdateCheckResult(UpdateStatus.Failed, LocalizationService.F("Update.Service.Failed", ex.Message));
         }
     }
 
@@ -107,7 +107,7 @@ public static class GitHubUpdateService
     {
         if (root.ValueKind != JsonValueKind.Object)
         {
-            return new UpdateCheckResult(UpdateStatus.Failed, "GitHub 返回的 Release 数据格式异常。");
+            return new UpdateCheckResult(UpdateStatus.Failed, LocalizationService.T("Update.Service.BadRelease"));
         }
 
         string tag = ReadString(root, "tag_name");
@@ -118,7 +118,7 @@ public static class GitHubUpdateService
 
         if (string.IsNullOrWhiteSpace(tag))
         {
-            return new UpdateCheckResult(UpdateStatus.Failed, "GitHub 返回的 Release 数据缺少版本号。");
+            return new UpdateCheckResult(UpdateStatus.Failed, LocalizationService.T("Update.Service.MissingTag"));
         }
 
         string latestVersion = NormalizeVersion(tag);
@@ -131,13 +131,13 @@ public static class GitHubUpdateService
         {
             return new UpdateCheckResult(
                 UpdateStatus.UpdateAvailable,
-                $"发现新版本 v{latestVersion}（当前 v{AppInfo.Version}）",
+                LocalizationService.F("Update.Service.Found", latestVersion, AppInfo.Version),
                 tag, latestVersion, effectiveName, body, releaseUrl, published, downloadUrl);
         }
 
         return new UpdateCheckResult(
             UpdateStatus.UpToDate,
-            $"已是最新版本（v{AppInfo.Version}）",
+            LocalizationService.F("Update.Status.UpToDate", AppInfo.Version),
             tag, latestVersion, effectiveName, body, releaseUrl, published, downloadUrl);
     }
 

@@ -55,14 +55,14 @@ public static class RepkgDownloader
         CancellationToken ct = default)
     {
         if (!GitHubUpdateService.IsAllowedGitHubUrl(plan.AssetUrl))
-            throw new InvalidOperationException("下载地址不是 GitHub 官方 HTTPS 地址，已中止安装。");
+            throw new InvalidOperationException(LocalizationService.T("Downloader.BadUrl"));
 
         string targetDir = AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
         string targetPath = Path.Combine(targetDir, "RePKG.exe");
         string assetName = string.IsNullOrWhiteSpace(plan.AssetName) ? "RePKG.zip" : plan.AssetName;
 
         // 1. 从 GitHub 官方地址下载
-        progress?.Report(new RepkgDownloadProgress("正在连接 GitHub 官方发布页…", 0));
+        progress?.Report(new RepkgDownloadProgress(LocalizationService.T("Downloader.Connecting"), 0));
         byte[] archiveBytes;
         using (var handler = new SocketsHttpHandler
         {
@@ -75,15 +75,15 @@ public static class RepkgDownloader
             client.DefaultRequestHeaders.UserAgent.ParseAdd($"NekoPKG/{AppInfo.Version}");
             using var response = await client.GetAsync(plan.AssetUrl, HttpCompletionOption.ResponseHeadersRead, ct);
             if (!response.IsSuccessStatusCode)
-                throw new InvalidOperationException($"GitHub 返回错误 {(int)response.StatusCode}（{response.ReasonPhrase}），请稍后重试。");
+                throw new InvalidOperationException(LocalizationService.F("Downloader.HttpError", (int)response.StatusCode, response.ReasonPhrase ?? ""));
 
             Uri? finalUri = response.RequestMessage?.RequestUri;
             if (finalUri == null || finalUri.Scheme != Uri.UriSchemeHttps || !IsAllowedDownloadHost(finalUri.Host))
-                throw new InvalidOperationException("下载地址不是 GitHub 官方 HTTPS 域名，已中止安装。");
+                throw new InvalidOperationException(LocalizationService.T("Downloader.BadHost"));
 
             long? total = response.Content.Headers.ContentLength;
             if (total is > MaxDownloadBytes)
-                throw new InvalidOperationException("下载文件大小异常，已中止安装。");
+                throw new InvalidOperationException(LocalizationService.T("Downloader.BadSize"));
 
             await using var stream = await response.Content.ReadAsStreamAsync(ct);
             using var ms = new MemoryStream();
@@ -94,10 +94,10 @@ public static class RepkgDownloader
             {
                 received += read;
                 if (received > MaxDownloadBytes)
-                    throw new InvalidOperationException("下载内容超过大小限制，已中止安装。");
+                    throw new InvalidOperationException(LocalizationService.T("Downloader.TooLarge"));
                 ms.Write(buffer, 0, read);
                 double percent = total is > 0 ? Math.Min(68, received * 68.0 / total.Value) : 18;
-                progress?.Report(new RepkgDownloadProgress($"正在下载 {assetName}…", percent));
+                progress?.Report(new RepkgDownloadProgress(LocalizationService.F("Downloader.Downloading", assetName), percent));
             }
             archiveBytes = ms.ToArray();
         }
@@ -105,13 +105,15 @@ public static class RepkgDownloader
         // 2. 计算/校验压缩包 SHA-256
         string archiveHash = Convert.ToHexString(SHA256.HashData(archiveBytes));
         progress?.Report(new RepkgDownloadProgress(
-            plan.ExpectedArchiveSha256 == null ? "正在计算压缩包 SHA-256…" : "正在校验压缩包 SHA-256…", 72));
+            plan.ExpectedArchiveSha256 == null
+                ? LocalizationService.T("Downloader.HashArchive")
+                : LocalizationService.T("Downloader.VerifyArchive"), 72));
         if (!string.IsNullOrWhiteSpace(plan.ExpectedArchiveSha256) &&
             !archiveHash.Equals(plan.ExpectedArchiveSha256, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException($"{assetName} 的 SHA-256 校验失败，已中止安装（文件可能下载不完整或已被替换）。");
+            throw new InvalidOperationException(LocalizationService.F("Downloader.ArchiveHashFail", assetName));
 
         // 3. 仅在内存中读取 RePKG.exe，避免解压出其他文件
-        progress?.Report(new RepkgDownloadProgress("正在读取 RePKG.exe…", 78));
+        progress?.Report(new RepkgDownloadProgress(LocalizationService.T("Downloader.ReadingExe"), 78));
         byte[] exeBytes;
         if (plan.AssetIsZip)
         {
@@ -125,7 +127,7 @@ public static class RepkgDownloader
                 .OrderBy(e => e.FullName.Replace('\\', '/').Count(c => c == '/'))
                 .FirstOrDefault();
             if (entry == null || entry.Length <= 0 || entry.Length > MaxExeBytes)
-                throw new InvalidOperationException("压缩包中未找到符合预期的 RePKG.exe，已中止安装。");
+                throw new InvalidOperationException(LocalizationService.T("Downloader.ZipNoExe"));
 
             using var entryStream = entry.Open();
             using var exeStream = new MemoryStream();
@@ -136,30 +138,32 @@ public static class RepkgDownloader
             {
                 total += read;
                 if (total > MaxExeBytes)
-                    throw new InvalidOperationException("压缩包内的 RePKG.exe 大小异常，已中止安装。");
+                    throw new InvalidOperationException(LocalizationService.T("Downloader.ZipExeBadSize"));
                 exeStream.Write(buffer, 0, read);
             }
             exeBytes = exeStream.ToArray();
             if (exeBytes.Length == 0)
-                throw new InvalidOperationException("压缩包内的 RePKG.exe 为空，已中止安装。");
+                throw new InvalidOperationException(LocalizationService.T("Downloader.ZipExeEmpty"));
         }
         else
         {
             if (archiveBytes.Length == 0 || archiveBytes.Length > MaxExeBytes)
-                throw new InvalidOperationException("下载的 RePKG.exe 大小异常，已中止安装。");
+                throw new InvalidOperationException(LocalizationService.T("Downloader.ExeBadSize"));
             exeBytes = archiveBytes;
         }
 
         // 4. 计算/校验 RePKG.exe SHA-256
         string exeHash = Convert.ToHexString(SHA256.HashData(exeBytes));
         progress?.Report(new RepkgDownloadProgress(
-            plan.ExpectedExeSha256 == null ? "正在计算 RePKG.exe 的 SHA-256…" : "正在校验 RePKG.exe 的 SHA-256…", 86));
+            plan.ExpectedExeSha256 == null
+                ? LocalizationService.T("Downloader.HashExe")
+                : LocalizationService.T("Downloader.VerifyExe"), 86));
         if (!string.IsNullOrWhiteSpace(plan.ExpectedExeSha256) &&
             !exeHash.Equals(plan.ExpectedExeSha256, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException("RePKG.exe 的 SHA-256 校验失败，已中止安装。");
+            throw new InvalidOperationException(LocalizationService.T("Downloader.ExeHashFail"));
 
         // 5. 安装到程序目录：先备份已有文件，再用临时文件原子替换；失败则回滚
-        progress?.Report(new RepkgDownloadProgress("正在安装到程序目录…", 92));
+        progress?.Report(new RepkgDownloadProgress(LocalizationService.T("Downloader.Installing"), 92));
         string? backupPath = null;
         bool targetInstalled = false;
         string tempPath = Path.Combine(targetDir, $".RePKG.exe.{Guid.NewGuid():N}.tmp");
@@ -193,14 +197,14 @@ public static class RepkgDownloader
                 }
                 catch (Exception ex)
                 {
-                    throw new InvalidOperationException("写入本地 SHA-256 可信记录失败，已回滚安装：" + ex.Message, ex);
+                    throw new InvalidOperationException(LocalizationService.F("Downloader.TrustSaveFail", ex.Message), ex);
                 }
             }
         }
         catch (UnauthorizedAccessException)
         {
             RollbackInstall(targetPath, backupPath, targetInstalled);
-            throw new InvalidOperationException("程序目录没有写入权限。请将 NekoPKG 移到可写目录，或以管理员身份运行后重试。");
+            throw new InvalidOperationException(LocalizationService.T("Downloader.NoWritePermission"));
         }
         catch
         {
@@ -213,7 +217,9 @@ public static class RepkgDownloader
         }
 
         progress?.Report(new RepkgDownloadProgress(
-            plan.RecordTrust ? "下载完成，已计算并记录 SHA-256，已安装到程序目录。" : "下载并校验通过，已安装到程序目录。", 100));
+            plan.RecordTrust
+                ? LocalizationService.T("Downloader.DoneTrust")
+                : LocalizationService.T("Downloader.DoneDefault"), 100));
         return new RepkgInstallResult(targetPath, plan.Version, archiveHash, exeHash, plan.RecordTrust);
     }
 

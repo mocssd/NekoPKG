@@ -3,6 +3,7 @@ using System.ComponentModel;
 using System.IO;
 using System.Runtime.CompilerServices;
 using System.Windows.Media;
+using NekoPKG.Services;
 
 namespace NekoPKG.Models;
 
@@ -21,7 +22,11 @@ public sealed class WallpaperItem : INotifyPropertyChanged
     public required string Title { get; init; }
     public required string Type { get; init; }
     public required string FolderPath { get; init; }
-    public string Source { get; init; } = "创意工坊";
+    /// <summary>来源标识：workshop / local（显示文案随界面语言切换）。</summary>
+    public string SourceKey { get; init; } = "workshop";
+    public string Source => string.Equals(SourceKey, "local", StringComparison.OrdinalIgnoreCase)
+        ? LocalizationService.T("Source.Local")
+        : LocalizationService.T("Source.Workshop");
     public string? PkgPath { get; init; }
     public string? TargetFile { get; init; }
     public string? PreviewPath { get; init; }
@@ -32,15 +37,7 @@ public sealed class WallpaperItem : INotifyPropertyChanged
 
     public bool CanExtract => !string.IsNullOrWhiteSpace(PkgPath) && File.Exists(PkgPath);
 
-    public string TypeLabel => Type switch
-    {
-        "scene" => "场景",
-        "video" => "视频",
-        "web" => "网页",
-        "application" => "应用",
-        "preset" => "预设",
-        _ => "其他"
-    };
+    public string TypeLabel => LocalizationService.TypeLabel(Type);
 
     public Brush TypeBrush => Type switch
     {
@@ -56,6 +53,13 @@ public sealed class WallpaperItem : INotifyPropertyChanged
     public string Subtitle => string.IsNullOrEmpty(SizeText)
         ? $"{Source} · {Id}"
         : $"{Source} · {Id} · {SizeText}";
+
+    public void RefreshLocalization()
+    {
+        OnPropertyChanged(nameof(TypeLabel));
+        OnPropertyChanged(nameof(Source));
+        OnPropertyChanged(nameof(Subtitle));
+    }
 
     public bool IsSelected
     {

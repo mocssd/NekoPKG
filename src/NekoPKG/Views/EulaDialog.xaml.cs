@@ -17,18 +17,17 @@ public partial class EulaDialog : Window
         InitializeComponent();
         _reviewMode = reviewMode;
 
-        TxtTerms.Text = Eula.TermsText;
+        TxtTerms.Text = Eula.GetTermsText(LocalizationService.CurrentLanguage);
         TxtTerms.CaretIndex = 0;
         TxtTerms.ScrollToHome();
-        TxtEulaVersion.Text = $"许可版本 v{Eula.Version} · © 2026 {AppInfo.Author} · {AppInfo.LicenseName}";
+        TxtEulaVersion.Text = LocalizationService.F("Eula.VersionFormat", Eula.Version, AppInfo.Author, AppInfo.LicenseName);
+        TxtSubtitle.Text = LocalizationService.T(_reviewMode ? "Eula.Subtitle.Review" : "Eula.Subtitle.First");
 
         if (_reviewMode)
         {
-            Title = "NekoPKG 使用许可与免责声明";
-            TxtSubtitle.Text = "你可以随时在这里重新查看许可与免责声明全文";
             AgreeRow.Visibility = Visibility.Collapsed;
             BtnDecline.Visibility = Visibility.Collapsed;
-            BtnAgree.Content = "关闭";
+            BtnAgree.Content = LocalizationService.T("Common.Close");
             BtnAgree.IsEnabled = true;
             BtnAgree.Padding = new Thickness(30, 10, 30, 10);
         }

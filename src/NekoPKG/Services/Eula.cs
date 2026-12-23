@@ -74,4 +74,74 @@ NekoPKG 猫娘壁纸工坊 使用许可与免责声明（版本 1.4）
 2. 本工具作者可在未来版本中更新本声明；更新后的声明随版本发布，继续使用即视为接受更新后的内容。
 3. 本声明的解释与适用，以对你所在地区具有管辖权的法律法规为准。如本声明任何条款被认定为无效或不可执行，不影响其余条款的效力。
 """;
+
+    public const string TermsTextEn = """
+NekoPKG Catgirl Wallpaper Workshop — License and Disclaimer (Version 1.4)
+English translation for convenience only. If there is any discrepancy or conflict between this English translation and the Chinese version, the Chinese version shall prevail.
+
+[IMPORTANT] Please read this entire statement carefully before first use, especially the sections on limitation of liability, prohibited conduct and copyright licensing. By clicking "Agree and Continue" or using this tool, you confirm that you have read, understood and agreed to be bound by this statement. If you do not agree, click "Decline and Exit" and do not use this tool.
+
+1. Nature of the Tool and Third-Party Components
+1.1 This is a locally running GUI wrapper for Wallpaper Engine wallpaper extraction. It handles environment detection, presentation, argument assembly and calling a local unpacking engine, and is only for .pkg / .mpkg files that you lawfully hold locally.
+1.2 Core extraction/unpacking is performed by the third-party component RePKG.exe, developed by NotScuffed under the MIT License. The author provides only the GUI and invocation wrapper and does not control or guarantee the third-party component's behavior, output, security, availability or legality. RePKG is independent of this tool. RePKG 0.4.0 is the default engine; the archive and executable baseline SHA-256 are embedded in NekoPKG.exe. Hashes of newly downloaded versions confirmed by the user are stored only locally after installation.
+1.3 This tool does not provide, host, distribute or promote any Wallpaper Engine Workshop wallpapers, images, videos, models or other content, and has no affiliation, partnership or authorization relationship with Valve, Steam, Wallpaper Engine or their affiliates.
+1.4 This tool provides no function for bypassing payment, subscriptions, permission checks, DRM or access controls.
+
+2. Free of Charge and Sole Official Channel
+2.1 This tool is permanently free, with no paid edition, subscription, activation code, paid unlock or default commercial license.
+2.2 The sole official channel is GitHub (official repositories under https://github.com/mocssd). Any package obtained elsewhere — mirrors, reposts, modified editions, paid copies or bundles — is unofficial/pirated; the author is not responsible for it and provides no support.
+2.3 Any claim of "official paid version", "paid unlock" or "exclusive authorized download" is unrelated to the author.
+
+3. Content Risks and Compliant Use
+3.1 Workshop content may include age-restricted, adult, violent, horror or otherwise sensitive material, or works protected by copyright, trademark, portrait, privacy or other rights. Such content is created and uploaded by its publishers, who bear sole responsibility.
+3.2 You must confirm that you are at least 18 years old (or have guardian consent) and comply with all applicable laws and regulations in your jurisdiction, Steam / Wallpaper Engine terms and Workshop rules.
+3.3 You may use this tool only as permitted by law, for personal study, technical research, personal backup, or accessing local content you lawfully subscribed to, purchased or are entitled to access. Do not display or distribute extracted content in public, in streams, recordings or anywhere accessible to minors.
+3.4 You bear all legal responsibility arising from any violation of the above.
+
+4. Prohibited Conduct
+4.1 You are strictly prohibited from distributing, publishing, uploading, sharing, selling, renting, redistributing, publicly displaying or commercially exploiting extracted images, videos, models, audio, text or other content in any form.
+4.2 You are strictly prohibited from spreading, producing, selling or publicly displaying unlawful, obscene, pornographic, vulgar, violent, terroristic, infringing or otherwise harmful content, especially to minors.
+4.3 Do not use this tool to infringe copyrights, trademarks, portrait rights, privacy, reputation or other lawful rights, or to pass others' works off as your own.
+4.4 You bear all legal responsibility for violations of these prohibitions.
+
+5. Copyright License and Secondary Development
+5.1 Except for third-party components and content otherwise noted, original parts of this project (GUI and interaction code, detection and wrapper code, documentation, catgirl artwork/banners/icons) are licensed under Creative Commons Attribution-NonCommercial 4.0 International (CC BY-NC 4.0, https://creativecommons.org/licenses/by-nc/4.0/). You may copy, distribute, modify and build upon the project for non-commercial purposes.
+5.2 Any direct or indirect commercial use is prohibited, including sale, paid downloads, paid services, advertising or traffic monetization, commercial bundling, commercial distribution or paid products based on this project. Commercial use requires prior written permission from the author mocssd.
+5.3 Modified versions must retain the mocssd attribution, copyright and license notices and links, this disclaimer and the original repository link, and must state whether and what changes were made. Interface attribution, code copyright headers, visible image watermarks and PNG metadata watermarks must be retained and must not be removed, obscured or tampered with. Modified versions must not impersonate the official build or imply endorsement by mocssd, and must remain under CC BY-NC 4.0 without additional restrictions or technical measures against downstream license rights.
+5.4 Secondary developers and modified/derived works are solely their authors' responsibility. The original author provides no warranty, support, updates or liability for them. If this statement conflicts with the CC BY-NC 4.0 legal text or LICENSE, the CC BY-NC 4.0 text prevails.
+5.5 Third-party RePKG.exe remains under its original MIT License and is not subject to the non-commercial restriction above.
+
+6. Privacy and Network Access
+6.1 This tool collects, stores and uploads no personal private data; there is no telemetry, account system, advertising, crash reporting or automatic background upload.
+6.2 Locally, the program reads only Steam installation/library directories, Wallpaper Engine and Workshop directories, directories you explicitly select, .pkg / .mpkg files you choose, and its own settings. Settings and local component trust records stay in %LOCALAPPDATA%\NekoPKG.
+6.3 HTTPS requests occur only when: (1) you click "Check for updates" (read-only GET to api.github.com for this tool's releases); (2) the core component is missing or fails verification, during startup/engine checks or pre-extraction checks — after showing the "Please note..." third-party disclaimer and only after you click "I understand, continue download", the default RePKG 0.4.0 is downloaded from official GitHub release hosts and verified against hashes embedded in NekoPKG.exe; (3) you click "Check engine & components" with a valid local engine (read-only GET to api.github.com/repos/notscuffed/repkg/releases/latest); (4) you confirm the new-version disclaimer and choose to download a newer RePKG release from official GitHub hosts. These requests carry no account, token, cookie, Steam path, username, machine name, device identifier, settings or logs. GitHub may log IP and standard network information under its own privacy policy. No unrelated background networking occurs.
+6.4 Opening the GitHub release page uses your default browser. Component verification and SHA-256 calculation are local; %LOCALAPPDATA%\NekoPKG\repkg-trusted.json stays on your machine.
+
+7. Updates, Component Downloads and Third-Party Verification
+7.1 Update information comes from the GitHub Releases API and is used only to show version information and release notes. The tool never downloads or executes self-updates automatically.
+7.2 Component verification checks only local existence, version and SHA-256 of RePKG.exe. Results are never uploaded.
+7.3 When RePKG.exe is missing, fails hash verification or has an unexpected version, the component window first shows the third-party disclaimer. Only after you read and click "I understand, continue download" will default RePKG 0.4.0 be downloaded from official GitHub release hosts and verified in memory; both archive and executable hashes must match embedded baselines before installation, with an existing file backed up as RePKG.exe.bak and rolled back on failure. Cancelling, closing or declining leaves no partial files.
+7.4 If "Check engine & components" finds a newer upstream release than the verified local version, the tool shows the new version, repository, release page and download link and asks whether to proceed. You may skip, close or just open the release page; installation is never forced.
+7.5 If you choose to download, the third-party disclaimer is shown first. After confirmation, the archive and executable are hashed in memory; after successful installation the hashes are recorded in the local trust file, with rollback if recording fails.
+7.6 New RePKG versions are provided by third-party author NotScuffed and have not been audited, security-verified or compatibility-tested by this tool's author. You bear the risks of downloading, installing and using them. Locally recorded hashes reflect the files at download time and are not a developer signature, audit conclusion or security guarantee; if other accounts can write to program files or the local trust record, integrity checks may be bypassed.
+
+8. Intellectual Property and Watermarks
+8.1 Rights in the NekoPKG name, interface design, code, documentation, catgirl artwork and visible/metadata watermarks belong to mocssd, except third-party components and as required by law.
+8.2 Malicious squatting, impersonating the author, removing watermarks and claiming originality, reselling or misusing the project for commercial promotion are prohibited.
+8.3 Timestamps, hashes and Git history are ancillary evidence of provenance only and do not guarantee legal outcomes.
+
+9. Limitation of Liability and Indemnity
+9.1 This tool is provided "AS IS" without express or implied warranties, including merchantability, fitness for a particular purpose, non-infringement, error-free or uninterrupted operation or accuracy of results.
+9.2 To the maximum extent permitted by law, the author, contributors, maintainers and distributors are not liable for any direct, indirect, incidental, special, punitive or consequential damages (including data loss, device damage, account bans, copyright claims, administrative or criminal liability) arising from downloading, installing, using or being unable to use this tool.
+9.3 You bear sole responsibility for unpacking, saving, using or handling any content with this tool, and for any disputes, complaints, claims or legal liability arising from your violation of law, this statement or third-party rights. You shall indemnify the author for losses, complaints or claims caused by your conduct.
+9.4 The author is not responsible for pirated/modified builds, secondary developments, third-party components or new versions thereof.
+
+10. Miscellaneous
+10.1 This statement is not legal advice; consult a qualified professional if you are unsure about legality.
+10.2 The author may update this statement in future releases; continued use after an update constitutes acceptance of the updated statement.
+10.3 This statement is governed by the laws of the jurisdiction applicable to you. If any clause is held invalid or unenforceable, the remaining clauses remain in effect.
+""";
+
+    public static string GetTermsText(string? language)
+        => LocalizationService.Normalize(language) == LocalizationService.English ? TermsTextEn : TermsText;
 }

@@ -35,7 +35,7 @@ public static class ThirdPartyGuard
             return new ThirdPartyCheckResult(
                 false, false, false, exe ?? "", "", "",
                 "",
-                "未找到核心引擎 RePKG.exe，将自动从 GitHub 官方 Release 下载并校验安装。",
+                LocalizationService.T("Guard.Missing"),
                 AppInfo.RepkgExpectedVersion);
         }
 
@@ -61,18 +61,18 @@ public static class ThirdPartyGuard
         string message;
         if (!hashMatch)
         {
-            message = "RePKG.exe 的 SHA-256 与内置基准或本地可信记录不匹配，文件可能被修改或替换，已停止调用该文件。";
+            message = LocalizationService.T("Guard.HashMismatch");
         }
         else if (!versionMatch)
         {
             message = string.IsNullOrWhiteSpace(shortVersion)
-                ? "RePKG.exe 存在且哈希通过，但无法读取版本号。"
-                : $"RePKG.exe 哈希通过，但版本 {shortVersion} 与记录版本 {expectedVersion} 不一致。";
+                ? LocalizationService.T("Guard.VersionUnreadable")
+                : LocalizationService.F("Guard.VersionMismatch", shortVersion, expectedVersion);
         }
         else
         {
-            string source = matched!.IsBuiltIn ? "内置 0.4.0 基准" : "本地已记录哈希";
-            message = $"RePKG {shortVersion} · MIT License · SHA-256 校验通过（{source}）";
+            string source = LocalizationService.T(matched!.IsBuiltIn ? "Guard.Source.Builtin" : "Guard.Source.Local");
+            message = LocalizationService.F("Guard.Ok", shortVersion, source);
         }
 
         return new ThirdPartyCheckResult(

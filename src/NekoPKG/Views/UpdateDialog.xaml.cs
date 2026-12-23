@@ -43,9 +43,9 @@ public partial class UpdateDialog : Window
         switch (result.Status)
         {
             case UpdateStatus.UpdateAvailable:
-                TxtHeaderTitle.Text = "发现新版本";
-                TxtHeaderSubtitle.Text = "检测到新的 GitHub 发布版本，请核对后再更新，喵～";
-                TxtHeadline.Text = $"发现新版本，版本号为 v{result.LatestVersion}";
+                TxtHeaderTitle.Text = LocalizationService.T("Update.Header.Found");
+                TxtHeaderSubtitle.Text = LocalizationService.T("Update.Header.FoundSub");
+                TxtHeadline.Text = LocalizationService.F("Update.Headline.New", result.LatestVersion);
                 NotesPanel.Visibility = Visibility.Visible;
                 TxtReleaseNotes.Text = BuildNotes(result.ReleaseNotes);
                 LinkPanel.Visibility = Visibility.Visible;
@@ -54,9 +54,9 @@ public partial class UpdateDialog : Window
                 break;
 
             case UpdateStatus.UpToDate:
-                TxtHeaderTitle.Text = "已是最新版本";
-                TxtHeaderSubtitle.Text = "当前版本已经是最新，无需更新，喵～";
-                TxtHeadline.Text = result.Message;
+                TxtHeaderTitle.Text = LocalizationService.T("Update.UpToDateHeader");
+                TxtHeaderSubtitle.Text = LocalizationService.T("Update.UpToDateSub");
+                TxtHeadline.Text = LocalizationService.F("Update.Status.UpToDate", AppInfo.Version);
                 NotesPanel.Visibility = Visibility.Collapsed;
                 LinkPanel.Visibility = Visibility.Visible;
                 DownloadRow.Visibility = Visibility.Collapsed;
@@ -65,8 +65,8 @@ public partial class UpdateDialog : Window
 
             default:
                 bool noRelease = result.Status == UpdateStatus.NoRelease;
-                TxtHeaderTitle.Text = noRelease ? "暂无可用版本" : "检查更新失败";
-                TxtHeaderSubtitle.Text = noRelease ? "仓库尚未发布 Release。" : "暂时无法获取最新版本信息。";
+                TxtHeaderTitle.Text = LocalizationService.T(noRelease ? "Update.NoReleaseHeader" : "Update.FailedHeader");
+                TxtHeaderSubtitle.Text = LocalizationService.T(noRelease ? "Update.NoReleaseSub" : "Update.FailedSub");
                 TxtHeadline.Text = result.Message;
                 NotesPanel.Visibility = Visibility.Collapsed;
                 LinkPanel.Visibility = Visibility.Collapsed;
@@ -81,11 +81,11 @@ public partial class UpdateDialog : Window
         if (result.Status is not (UpdateStatus.UpdateAvailable or UpdateStatus.UpToDate))
             return "";
 
-        var parts = new List<string> { $"当前版本 v{AppInfo.Version}" };
+        var parts = new List<string> { LocalizationService.F("Update.Meta.Current", AppInfo.Version) };
         if (!string.IsNullOrWhiteSpace(result.LatestVersion))
-            parts.Add($"最新版本 v{result.LatestVersion}");
+            parts.Add(LocalizationService.F("Update.Meta.Latest", result.LatestVersion));
         if (DateTimeOffset.TryParse(result.PublishedAt, out var published))
-            parts.Add($"发布于 {published.ToLocalTime():yyyy-MM-dd}");
+            parts.Add(LocalizationService.F("Update.Meta.Published", published.ToLocalTime().ToString("yyyy-MM-dd")));
         return string.Join(" · ", parts);
     }
 
@@ -93,9 +93,9 @@ public partial class UpdateDialog : Window
     {
         string text = (notes ?? "").Trim();
         if (text.Length == 0)
-            return "该版本未填写更新说明，请点击“前往 GitHub 发布页”查看详情。";
+            return LocalizationService.T("Update.NotesEmpty");
         if (text.Length > MaxReleaseNotesLength)
-            text = text[..MaxReleaseNotesLength] + "\n\n…（内容较长，完整说明请前往 GitHub 发布页查看）";
+            text = text[..MaxReleaseNotesLength] + LocalizationService.T("Update.NotesTruncated");
         return text;
     }
 
@@ -125,7 +125,7 @@ public partial class UpdateDialog : Window
     {
         if (!GitHubUpdateService.IsAllowedGitHubUrl(url))
         {
-            ShowLinkError("链接地址无效，已取消打开。");
+            ShowLinkError(LocalizationService.T("Update.Link.Invalid"));
             return false;
         }
 
@@ -136,7 +136,7 @@ public partial class UpdateDialog : Window
         }
         catch (Exception ex)
         {
-            ShowLinkError("无法打开浏览器：" + ex.Message);
+            ShowLinkError(LocalizationService.F("Update.Link.OpenFailed", ex.Message));
             return false;
         }
     }

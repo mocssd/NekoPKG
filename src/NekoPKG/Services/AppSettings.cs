@@ -27,6 +27,12 @@ public sealed class AppSettings
     /// <summary>主题模式：Auto（按时间自动）/ Light / Dark。</summary>
     public string ThemeMode { get; set; } = "Auto";
 
+    /// <summary>界面语言：zh-CN / en-US。</summary>
+    public string Language { get; set; } = LocalizationService.Chinese;
+
+    /// <summary>启动时是否播放开启动画（默认开启）。</summary>
+    public bool EnableStartupAnimation { get; set; } = true;
+
     /// <summary>上一次显示的猫娘气泡台词索引，用于避免每次启动重复。</summary>
     public int LastNekoLineIndex { get; set; } = -1;
 
@@ -59,7 +65,8 @@ public sealed class AppSettings
                     if (loaded.WindowWidth < 1000) loaded.WindowWidth = 1240;
                     if (loaded.WindowHeight < 640) loaded.WindowHeight = 820;
                     loaded.ThemeMode = ThemeManager.ToSettingValue(ThemeManager.ParseMode(loaded.ThemeMode));
-                    if (loaded.LastNekoLineIndex < -1 || loaded.LastNekoLineIndex >= NekoLines.Lines.Length)
+                    loaded.Language = LocalizationService.Normalize(loaded.Language);
+                    if (loaded.LastNekoLineIndex < -1 || loaded.LastNekoLineIndex >= NekoLines.Count)
                         loaded.LastNekoLineIndex = -1;
                     return loaded;
                 }

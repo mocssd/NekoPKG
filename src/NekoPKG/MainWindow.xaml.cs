@@ -1,5 +1,4 @@
 // NekoPKG · Copyright (c) 2026 mocssd · CC BY-NC 4.0 · https://github.com/mocssd/NekoPKG
-using System.Collections.Concurrent;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Diagnostics;
@@ -24,23 +23,30 @@ public partial class MainWindow : Window
     private enum BusyMode { None, Scan, Extract }
 
     private readonly ObservableCollection<WallpaperItem> _items = new();
+    private readonly ObservableCollection<ExtractionJob> _jobs = new();
     private readonly ICollectionView _view;
     private readonly AppSettings _settings;
 
     private ScanResult? _scan;
+    private ThirdPartyCheckResult? _lastEngineCheck;
+    private UpdateCheckResult? _lastUpdateResult;
     private WallpaperItem? _selected;
     private string _typeFilter = "all";
+    private string _currentPageTag = "library";
     private bool _busy;
     private bool _initialized;
     private bool _loadedOnce;
     private bool _syncingOnlyImages;
+    private bool _syncingLanguage;
+    private bool _syncingStartupAnimation;
+    private bool _syncingNav;
     private TaskCompletionSource<bool>? _engineCheckCompletion;
     private bool _promptingDownload;
 
     private string _repkgExe = "";
     private string _lastOutputDir = "";
     private string _toastActionPath = "";
-    private string _pkgFilePath = "";
+    private readonly List<string> _pkgFiles = new();
     private string _lastLogLine = "";
     private AppThemeMode _themeMode = AppThemeMode.Auto;
     private string? _lastReleaseUrl;
@@ -50,16 +56,34 @@ public partial class MainWindow : Window
 
     private DispatcherTimer? _toastTimer;
     private DispatcherTimer? _busyLogTimer;
-    private DispatcherTimer? _pkgLogTimer;
     private DispatcherTimer? _themeTimer;
+    private DispatcherTimer? _queuePulseTimer;
     private CancellationTokenSource? _extractCts;
-    private readonly ConcurrentQueue<string> _pkgLogQueue = new();
+    private CancellationTokenSource? _jobCts;
+
+    private bool _queueRunning;
+    private bool _queueStarting;
+    private bool _queueCancelRequested;
+    private ExtractionJob? _currentJob;
+    private IReadOnlyList<ExtractionFailureInfo> _lastFailures = Array.Empty<ExtractionFailureInfo>();
+
+    private bool _startupPlaying;
+    private TaskCompletionSource<bool>? _startupSkipTcs;
+
+    private string _pkgStatusKey = "Pkg.Status.Waiting";
+    private object?[] _pkgStatusArgs = Array.Empty<object?>();
+
+    private static string T(string key) => LocalizationService.T(key);
+    private static string F(string key, params object?[] args) => LocalizationService.F(key, args);
 
     public MainWindow()
     {
         InitializeComponent();
 
         _settings = AppSettings.Load();
+        if (!string.Equals(LocalizationService.CurrentLanguage, LocalizationService.Normalize(_settings.Language), StringComparison.OrdinalIgnoreCase))
+            LocalizationService.Apply(_settings.Language);
+        LocalizationService.LanguageChanged += OnLanguageChanged;
 
         double workW = SystemParameters.WorkArea.Width;
         double workH = SystemParameters.WorkArea.Height;
@@ -69,6 +93,11 @@ public partial class MainWindow : Window
         _view = CollectionViewSource.GetDefaultView(_items);
         _view.Filter = FilterWallpaper;
         WallpaperList.ItemsSource = _view;
+        QueueList.ItemsSource = _jobs;
+
+        // 启动动画覆盖层：开关默认开启；关闭时启动直接进入主界面
+        if (StartupOverlay != null)
+            StartupOverlay.Visibility = _settings.EnableStartupAnimation ? Visibility.Visible : Visibility.Collapsed;
 
         // 初始化控件状态（这些赋值会触发事件，因此先初始化计时器与标志）
         _toastTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(6.5) };
@@ -89,11 +118,18 @@ public partial class MainWindow : Window
             }
         };
 
-        _pkgLogTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(140) };
-        _pkgLogTimer.Tick += (_, _) => FlushPkgLog();
+        _queuePulseTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(480) };
+        _queuePulseTimer.Tick += (_, _) =>
+        {
+            if (_currentJob is { Status: ExtractionJobStatus.Running } job && job.Progress < 90)
+            {
+                job.Progress = Math.Min(90, job.Progress + 1.2);
+                UpdateQueueProgressUi();
+            }
+        };
 
         // 每次启动随机显示一句猫娘台词（避免与上次重复）
-        var nekoLine = NekoLines.Pick(_settings.LastNekoLineIndex);
+        var nekoLine = NekoLines.Pick(_settings.LastNekoLineIndex, _settings.Language);
         TxtMascotBubble.Text = nekoLine.Text;
         _settings.LastNekoLineIndex = nekoLine.Index;
         _settings.Save();
@@ -111,17 +147,101 @@ public partial class MainWindow : Window
         _themeTimer.Start();
         Activated += (_, _) => RefreshAutoTheme();
 
+        _syncingLanguage = true;
+        try
+        {
+            LangZh.IsChecked = !LocalizationService.IsEnglish;
+            LangEn.IsChecked = LocalizationService.IsEnglish;
+        }
+        finally
+        {
+            _syncingLanguage = false;
+        }
+
+        _syncingStartupAnimation = true;
+        try { ChkStartupAnimation.IsChecked = _settings.EnableStartupAnimation; }
+        finally { _syncingStartupAnimation = false; }
+
         ChkOnlyImages.IsChecked = _settings.OnlyImages;
         ChkPkgOnlyImages.IsChecked = _settings.OnlyImages;
         TxtCustomPath.Text = _settings.CustomWallpaperPath;
         TxtPkgOut.Text = Path.Combine(_settings.OutputDirectory, "pkg_output");
-        TxtCurrentVersion.Text = $"当前版本 v{AppInfo.Version} · 作者 {AppInfo.Author} · 许可 {AppInfo.LicenseName} · 永久免费，仅在 GitHub 发布";
+        TxtCurrentVersion.Text = F("Settings.VersionFormat", AppInfo.Version, AppInfo.Author, AppInfo.LicenseName);
 
         UpdateOutputPathUi();
         UpdateEulaStateUi();
         _initialized = true;
         SwitchPage("library");
         UpdateSelectionUi();
+        UpdateQueueUi();
+        UpdatePkgStatusUi();
+    }
+
+    private void OnLanguageChanged()
+    {
+        if (!Dispatcher.CheckAccess())
+        {
+            Dispatcher.BeginInvoke(new Action(RefreshLocalizedUi));
+            return;
+        }
+        RefreshLocalizedUi();
+    }
+
+    private void RefreshLocalizedUi()
+    {
+        if (!_initialized) return;
+
+        _syncingLanguage = true;
+        try
+        {
+            LangZh.IsChecked = !LocalizationService.IsEnglish;
+            LangEn.IsChecked = LocalizationService.IsEnglish;
+        }
+        finally
+        {
+            _syncingLanguage = false;
+        }
+
+        UpdateMascotBubbleText();
+        UpdateThemeHint();
+        UpdateEulaStateUi();
+        TxtCurrentVersion.Text = F("Settings.VersionFormat", AppInfo.Version, AppInfo.Author, AppInfo.LicenseName);
+        UpdateCountsAndStats();
+        UpdateDiagnostics();
+        if (_scan != null) UpdateSideStatus();
+        UpdateSelectionUi();
+        ApplyFilter();
+        foreach (var job in _jobs) job.RefreshLocalization();
+        UpdateQueueUi();
+        UpdatePkgStatusUi();
+
+        if (_checkingUpdate)
+        {
+            BtnCheckUpdate.Content = T("Settings.Update.Checking");
+            TxtUpdateStatus.Text = T("Settings.Update.CheckingStatus");
+        }
+        else
+        {
+            BtnCheckUpdate.Content = T("Settings.Update.Check");
+            TxtUpdateStatus.Text = _lastUpdateResult == null
+                ? T("Settings.Update.InitialStatus")
+                : FormatUpdateResult(_lastUpdateResult);
+        }
+
+        TxtDiagExportStatus.Text = "";
+        if (_queueRunning && !string.IsNullOrWhiteSpace(_lastLogLine))
+            TxtQueueCurrentLog.Text = Shorten(_lastLogLine, 110);
+        UpdateBreadcrumb();
+    }
+
+    private void UpdateMascotBubbleText()
+    {
+        int index = _settings.LastNekoLineIndex;
+        string[] pool = LocalizationService.IsEnglish ? NekoLines.EnglishLines : NekoLines.Lines;
+        if (index >= 0 && index < pool.Length)
+            TxtMascotBubble.Text = pool[index];
+        else
+            TxtMascotBubble.Text = NekoLines.Pick(-1, LocalizationService.CurrentLanguage).Text;
     }
 
     private void RefreshAutoTheme()
@@ -136,13 +256,11 @@ public partial class MainWindow : Window
     private void UpdateThemeHint()
     {
         if (TxtThemeHint == null) return;
-        string modeText = _themeMode switch
-        {
-            AppThemeMode.Light => "始终浅色",
-            AppThemeMode.Dark => "始终深色",
-            _ => "自动（跟随本机时间）"
-        };
-        TxtThemeHint.Text = $"当前：{modeText} · 正在使用{(ThemeManager.IsDark ? "深色" : "浅色")}主题 · 本机时间 {DateTime.Now:HH:mm}（自动规则：08:00–18:00 浅色，18:00–08:00 深色）";
+        string current = T(ThemeManager.IsDark ? "Theme.CurrentDark" : "Theme.CurrentLight");
+        TxtThemeHint.Text = F("Theme.HintFormat",
+            LocalizationService.ThemeModeLabel(_themeMode),
+            current,
+            DateTime.Now.ToString("HH:mm"));
     }
 
     private void Theme_Checked(object sender, RoutedEventArgs e)
@@ -160,13 +278,40 @@ public partial class MainWindow : Window
         UpdateThemeHint();
     }
 
+    private void Language_Checked(object sender, RoutedEventArgs e)
+    {
+        if (!_initialized || _syncingLanguage) return;
+        if (sender is not RadioButton rb || rb.Tag is not string lang) return;
+        string normalized = LocalizationService.Normalize(lang);
+        if (string.Equals(_settings.Language, normalized, StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(LocalizationService.CurrentLanguage, normalized, StringComparison.OrdinalIgnoreCase))
+            return;
+        _settings.Language = normalized;
+        _settings.Save();
+        LocalizationService.Apply(normalized);
+    }
+
+    private void ChkStartupAnimation_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!_initialized || _syncingStartupAnimation) return;
+        bool enabled = ChkStartupAnimation.IsChecked == true;
+        if (_settings.EnableStartupAnimation == enabled) return;
+        _settings.EnableStartupAnimation = enabled;
+        _settings.Save();
+        ShowToast(T(enabled ? "Toast.StartupOn" : "Toast.StartupOff"), false);
+    }
+
     private void UpdateEulaStateUi()
     {
         if (TxtEulaState == null) return;
-        TxtEulaState.Text = string.IsNullOrWhiteSpace(_settings.EulaAcceptedVersion)
-            ? "尚未同意使用许可"
-            : $"已同意使用许可 v{_settings.EulaAcceptedVersion}" +
-              (string.IsNullOrWhiteSpace(_settings.EulaAcceptedAt) ? "" : $"（{_settings.EulaAcceptedAt}）");
+        if (string.IsNullOrWhiteSpace(_settings.EulaAcceptedVersion))
+        {
+            TxtEulaState.Text = T("Settings.Eula.None");
+            return;
+        }
+        TxtEulaState.Text = string.IsNullOrWhiteSpace(_settings.EulaAcceptedAt)
+            ? F("Settings.Eula.Accepted", _settings.EulaAcceptedVersion)
+            : F("Settings.Eula.AcceptedAt", _settings.EulaAcceptedVersion, _settings.EulaAcceptedAt);
     }
 
     private void ShowEula_Click(object sender, RoutedEventArgs e)
@@ -182,19 +327,87 @@ public partial class MainWindow : Window
         if (_loadedOnce) return;
         _loadedOnce = true;
 
+        if (_settings.EnableStartupAnimation && StartupOverlay != null)
+            _ = PlayStartupAnimationAsync();
+        else if (StartupOverlay != null)
+            StartupOverlay.Visibility = Visibility.Collapsed;
+
         await ScanLibraryAsync();
         _ = CheckEngineAsync(promptOnFailure: true);
+    }
+
+    private async Task PlayStartupAnimationAsync()
+    {
+        if (StartupOverlay == null) return;
+        _startupPlaying = true;
+        _startupSkipTcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        StartupOverlay.Visibility = Visibility.Visible;
+        StartupOverlay.BeginAnimation(OpacityProperty, null);
+        StartupOverlay.Opacity = 1;
+
+        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+        StartupHero.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(360)) { EasingFunction = ease });
+        var backEase = new BackEase { EasingMode = EasingMode.EaseOut, Amplitude = 0.25 };
+        var heroScale = new DoubleAnimation(0.86, 1, TimeSpan.FromMilliseconds(560)) { EasingFunction = backEase };
+        StartupHeroScale.BeginAnimation(ScaleTransform.ScaleXProperty, heroScale);
+        StartupHeroScale.BeginAnimation(ScaleTransform.ScaleYProperty, heroScale);
+        StartupMascotTranslate.BeginAnimation(TranslateTransform.YProperty,
+            new DoubleAnimation(22, 0, TimeSpan.FromMilliseconds(640)) { EasingFunction = ease });
+        StartupProgressScale.BeginAnimation(ScaleTransform.ScaleXProperty,
+            new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(1250)) { EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut } });
+
+        await Task.WhenAny(Task.Delay(1450), _startupSkipTcs.Task);
+        _startupSkipTcs = null;
+
+        var fadeOut = new DoubleAnimation(StartupOverlay.Opacity, 0, TimeSpan.FromMilliseconds(250))
+        {
+            FillBehavior = FillBehavior.Stop,
+            EasingFunction = ease
+        };
+        StartupOverlay.BeginAnimation(OpacityProperty, fadeOut);
+        await Task.Delay(260);
+
+        StartupOverlay.BeginAnimation(OpacityProperty, null);
+        StartupOverlay.Visibility = Visibility.Collapsed;
+        StartupOverlay.Opacity = 1;
+        _startupPlaying = false;
+    }
+
+    private void SkipStartupAnimation()
+    {
+        if (!_startupPlaying) return;
+        _startupSkipTcs?.TrySetResult(true);
+    }
+
+    private void StartupOverlay_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        SkipStartupAnimation();
+        e.Handled = true;
+    }
+
+    private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (!_startupPlaying) return;
+        if (e.Key is Key.Escape or Key.Space or Key.Enter)
+        {
+            SkipStartupAnimation();
+            e.Handled = true;
+        }
     }
 
     private void Window_Closing(object? sender, CancelEventArgs e)
     {
         try
         {
+            _startupSkipTcs?.TrySetResult(true);
             _extractCts?.Cancel();
+            _jobCts?.Cancel();
             _toastTimer?.Stop();
             _busyLogTimer?.Stop();
-            _pkgLogTimer?.Stop();
             _themeTimer?.Stop();
+            _queuePulseTimer?.Stop();
+            LocalizationService.LanguageChanged -= OnLanguageChanged;
 
             if (WindowState == WindowState.Normal)
             {
@@ -223,7 +436,7 @@ public partial class MainWindow : Window
 
     private void Nav_Checked(object sender, RoutedEventArgs e)
     {
-        if (!_initialized) return;
+        if (!_initialized || _syncingNav) return;
         if (sender is RadioButton rb && rb.Tag is string tag)
             SwitchPage(tag);
     }
@@ -231,24 +444,50 @@ public partial class MainWindow : Window
     private void SwitchPage(string tag)
     {
         if (LibraryPage == null) return;
+        if (tag is not ("library" or "pkg" or "queue" or "settings")) tag = "library";
+        _currentPageTag = tag;
+
         LibraryPage.Visibility = tag == "library" ? Visibility.Visible : Visibility.Collapsed;
         PkgPage.Visibility = tag == "pkg" ? Visibility.Visible : Visibility.Collapsed;
+        QueuePage.Visibility = tag == "queue" ? Visibility.Visible : Visibility.Collapsed;
         SettingsPage.Visibility = tag == "settings" ? Visibility.Visible : Visibility.Collapsed;
 
-        TxtBreadcrumb.Text = tag switch
+        _syncingNav = true;
+        try
         {
-            "pkg" => "NekoPKG  /  PKG 手动提取",
-            "settings" => "NekoPKG  /  设置与诊断",
-            _ => "NekoPKG  /  壁纸库"
-        };
+            NavLibrary.IsChecked = tag == "library";
+            NavPkg.IsChecked = tag == "pkg";
+            NavQueue.IsChecked = tag == "queue";
+            NavSettings.IsChecked = tag == "settings";
+        }
+        finally
+        {
+            _syncingNav = false;
+        }
+
+        UpdateBreadcrumb();
 
         UIElement page = tag switch
         {
             "pkg" => PkgPage,
+            "queue" => QueuePage,
             "settings" => SettingsPage,
             _ => LibraryPage
         };
         AnimatePageIn(page);
+        if (tag == "queue") UpdateQueueUi();
+    }
+
+    private void UpdateBreadcrumb()
+    {
+        if (TxtBreadcrumb == null) return;
+        TxtBreadcrumb.Text = _currentPageTag switch
+        {
+            "pkg" => T("Nav.Breadcrumb.Pkg"),
+            "queue" => T("Nav.Breadcrumb.Queue"),
+            "settings" => T("Nav.Breadcrumb.Settings"),
+            _ => T("Nav.Breadcrumb.Library")
+        };
     }
 
     private static void AnimatePageIn(UIElement page)
@@ -266,12 +505,10 @@ public partial class MainWindow : Window
 
     private async void Rescan_Click(object sender, RoutedEventArgs e)
     {
-        if (_busy) return;
+        if (_busy || _queueRunning) return;
         await ScanLibraryAsync();
         if (!_busy && _scan != null)
-        {
-            ShowToast($"扫描完成：{_scan.Wallpapers.Count} 张壁纸，其中场景 {_scan.SceneCount} 张", false);
-        }
+            ShowToast(F("Toast.ScanDone", _scan.Wallpapers.Count, _scan.SceneCount), false);
     }
 
     private async Task ScanLibraryAsync()
@@ -279,15 +516,16 @@ public partial class MainWindow : Window
         if (_busy) return;
 
         SetBusy(true, BusyMode.Scan);
-        SetSideStatus("检测中…", "StatusWarningBrush");
-        TxtSideSteam.Text = "Steam：正在定位…";
-        TxtSideStats.Text = "正在读取创意工坊…";
+        SetSideStatus(T("Side.Status.Scanning"), "StatusWarningBrush");
+        TxtSideSteam.Text = T("Side.Steam.Scanning");
+        TxtSideStats.Text = T("Side.Stats.Scanning");
 
         try
         {
             string? custom = string.IsNullOrWhiteSpace(_settings.CustomWallpaperPath) ? null : _settings.CustomWallpaperPath;
             var scan = await Task.Run(() => SteamDetector.Scan(custom));
             _scan = scan;
+            ExtractionLogBuffer.Add("scan", F("Toast.ScanDone", scan.Wallpapers.Count, scan.SceneCount));
 
             _selected = null;
             _items.Clear();
@@ -303,12 +541,12 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             _scan = null;
-            TxtEmptyTitle.Text = "扫描出错了";
-            TxtEmptySub.Text = "喵…扫描时遇到问题：" + ex.Message + "\n可以到「设置与诊断」查看详情，或手动指定目录。";
+            TxtEmptyTitle.Text = T("Empty.ScanErrorTitle");
+            TxtEmptySub.Text = F("Empty.ScanErrorSub", ex.Message);
             EmptyState.Visibility = Visibility.Visible;
-            SetSideStatus("检测失败", "StatusErrorBrush");
-            TxtSideSteam.Text = "Steam：检测异常";
-            TxtSideStats.Text = ex.Message.Length > 40 ? ex.Message[..40] + "…" : ex.Message;
+            SetSideStatus(T("Side.Status.Failed"), "StatusErrorBrush");
+            TxtSideSteam.Text = T("Side.Steam.Error");
+            TxtSideStats.Text = Shorten(ex.Message, 40);
         }
         finally
         {
@@ -334,51 +572,53 @@ public partial class MainWindow : Window
 
         try
         {
-            TxtEngineStatus.Text = "正在检查 RePKG.exe…";
+            TxtEngineStatus.Text = T("Engine.Status.Checking");
             TxtEngineStatus.SetResourceReference(TextBlock.ForegroundProperty, "InfoTextBrush");
             var result = await ThirdPartyGuard.CheckAsync();
+            _lastEngineCheck = result;
             bool valid = result.Found && result.HashMatch && result.VersionMatch;
             _repkgExe = valid ? result.FilePath : "";
 
             if (!result.Found)
             {
-                TxtEngineStatus.Text = "未找到核心引擎 RePKG.exe";
+                TxtEngineStatus.Text = T("Engine.Status.Missing");
                 TxtEngineStatus.SetResourceReference(TextBlock.ForegroundProperty, "DangerTextBrush");
-                TxtEnginePath.Text = "将先显示第三方组件免责声明，确认后从 GitHub 官方 Release 下载并校验默认组件 RePKG 0.4.0（压缩包与 SHA-256 已内置于 NekoPKG.exe）；也可把 RePKG.exe 放到本程序（NekoPKG.exe）同一目录后点击“检测引擎与组件”。";
-                TxtThirdPartyMeta.Text = "第三方组件：RePKG.exe（缺失）· 默认组件 RePKG 0.4.0（内置 SHA-256，MIT License）";
+                TxtEnginePath.Text = T("Engine.Missing.Detail");
+                TxtEnginePath.ToolTip = null;
+                TxtThirdPartyMeta.Text = T("Engine.Meta.Missing");
                 TxtThirdPartyMeta.ToolTip = null;
                 TxtEngineStatus.ToolTip = null;
                 failedResult = result;
             }
             else
             {
-                TxtEnginePath.Text = $"路径：{result.FilePath}";
+                TxtEnginePath.Text = F("Engine.Path.Format", result.FilePath);
                 TxtEnginePath.ToolTip = result.FilePath;
                 TxtEngineStatus.ToolTip = string.IsNullOrWhiteSpace(result.Version) ? null : result.Version;
                 string expectedHash = RepkgTrustStore.GetProfiles()
                     .FirstOrDefault(p => string.Equals(p.Version, result.ExpectedVersion, StringComparison.OrdinalIgnoreCase))?.ExeSha256
                     ?? AppInfo.RepkgExpectedSha256;
-                TxtThirdPartyMeta.ToolTip = "实际 SHA-256：" + result.ActualSha256 + "\n当前预期 SHA-256：" + expectedHash;
+                TxtThirdPartyMeta.ToolTip = F("Engine.HashTip", result.ActualSha256, expectedHash);
 
                 if (!result.HashMatch)
                 {
-                    TxtEngineStatus.Text = "RePKG.exe 校验未通过（SHA-256 不匹配）";
+                    TxtEngineStatus.Text = T("Engine.Status.HashFail");
                     TxtEngineStatus.SetResourceReference(TextBlock.ForegroundProperty, "DangerTextBrush");
-                    TxtThirdPartyMeta.Text = "第三方组件：" + result.Message;
+                    TxtThirdPartyMeta.Text = F("Engine.Meta.Format", result.Message);
                     failedResult = result;
                 }
                 else if (!result.VersionMatch)
                 {
-                    TxtEngineStatus.Text = "核心引擎哈希通过，但版本与预期不一致";
+                    TxtEngineStatus.Text = T("Engine.Status.VersionFail");
                     TxtEngineStatus.SetResourceReference(TextBlock.ForegroundProperty, "DangerTextBrush");
-                    TxtThirdPartyMeta.Text = "第三方组件：" + result.Message;
+                    TxtThirdPartyMeta.Text = F("Engine.Meta.Format", result.Message);
                     failedResult = result;
                 }
                 else
                 {
-                    TxtEngineStatus.Text = $"核心引擎已就绪 · RePKG {result.ShortVersion}";
+                    TxtEngineStatus.Text = F("Engine.Status.Ready", result.ShortVersion);
                     TxtEngineStatus.SetResourceReference(TextBlock.ForegroundProperty, "SuccessTextBrush");
-                    TxtThirdPartyMeta.Text = "第三方组件：" + result.Message;
+                    TxtThirdPartyMeta.Text = F("Engine.Meta.Format", result.Message);
                 }
             }
         }
@@ -407,9 +647,9 @@ public partial class MainWindow : Window
                 var installed = dlg.InstallResult;
                 await CheckEngineAsync(promptOnFailure: false);
                 if (installed != null)
-                    ShowToast($"RePKG {installed.Version} 已安装并通过 SHA-256 校验（{ShortHash(installed.ExeSha256)}）", false);
+                    ShowToast(F("Toast.EngineInstalled", installed.Version, ShortHash(installed.ExeSha256)), false);
                 else
-                    ShowToast("RePKG 已安装并通过双重 SHA-256 校验", false);
+                    ShowToast(T("Toast.EngineInstalledSimple"), false);
             }
         }
         finally
@@ -424,11 +664,11 @@ public partial class MainWindow : Window
         await CheckEngineAsync(promptOnFailure: true);
         if (string.IsNullOrWhiteSpace(_repkgExe))
         {
-            ShowToast("核心引擎仍未就绪，请按提示下载或手动放置 RePKG.exe。", false);
+            ShowToast(T("Toast.EngineNotReady"), false);
             return;
         }
         if (wasReady)
-            ShowToast("已重新检测核心引擎与第三方组件", false);
+            ShowToast(T("Toast.EngineRechecked"), false);
         await CheckRepkgUpdateAsync();
     }
 
@@ -442,7 +682,7 @@ public partial class MainWindow : Window
             var release = await RepkgReleaseService.GetLatestAsync();
             if (release == null)
             {
-                ShowToast("无法从 GitHub 获取 RePKG 最新版本信息，请稍后重试或前往发布页查看。", false);
+                ShowToast(T("Toast.RepkgLatestFail"), false);
                 return;
             }
 
@@ -453,7 +693,7 @@ public partial class MainWindow : Window
                 : RepkgTrustStore.GetHighestTrustedVersion();
             if (GitHubUpdateService.CompareVersions(release.Version, currentVersion) <= 0)
             {
-                ShowToast($"当前 RePKG {currentVersion} 已是最新版本", false);
+                ShowToast(F("Toast.RepkgUpToDate", currentVersion), false);
                 return;
             }
 
@@ -463,13 +703,13 @@ public partial class MainWindow : Window
                 return;
             if (string.IsNullOrWhiteSpace(release.AssetUrl) || !GitHubUpdateService.IsAllowedGitHubUrl(release.AssetUrl))
             {
-                ShowToast("未找到可自动下载的 RePKG 附件，请前往 GitHub 发布页手动查看。", false);
+                ShowToast(T("Toast.RepkgNoAsset"), false);
                 return;
             }
 
             if (_promptingDownload)
             {
-                ShowToast("组件下载窗口已打开，请先完成当前操作。", false);
+                ShowToast(T("Toast.RepkgDownloadOpen"), false);
                 return;
             }
 
@@ -488,8 +728,8 @@ public partial class MainWindow : Window
                     RecordTrust: true);
                 var download = new ComponentDownloadDialog(
                     plan,
-                    $"RePKG {release.Version} 新版本",
-                    $"你已阅读并确认第三方组件免责声明。程序将自动从 GitHub 官方地址下载 RePKG {release.Version}，在本机计算并记录 SHA-256 后安装到 NekoPKG.exe 同目录。")
+                    T("Component.Title.Updated"),
+                    F("Component.Plan.Download", release.AssetName ?? "RePKG.zip"))
                 {
                     Owner = this
                 };
@@ -497,11 +737,11 @@ public partial class MainWindow : Window
                 if (downloadResult == true && download.Installed && download.InstallResult is { } installed)
                 {
                     await CheckEngineAsync(promptOnFailure: false);
-                    ShowToast($"RePKG {installed.Version} 已安装，SHA-256 已记录（{ShortHash(installed.ExeSha256)}）", false);
+                    ShowToast(F("Toast.RepkgInstalled", installed.Version, ShortHash(installed.ExeSha256)), false);
                 }
                 else
                 {
-                    ShowToast("未安装新版本 RePKG，本地可信记录未更改。", false);
+                    ShowToast(T("Toast.RepkgNotInstalled"), false);
                 }
             }
             finally
@@ -525,17 +765,17 @@ public partial class MainWindow : Window
         bool ok = _scan.WallpaperEngineFound || _scan.WorkshopFound || _scan.Wallpapers.Count > 0;
         if (ok)
         {
-            SetSideStatus(_scan.WallpaperEngineFound ? "检测正常" : "检测完成", "StatusSuccessBrush");
-            TxtSideSteam.Text = $"Steam：{_scan.ShortSteamRoot}";
-            TxtSideSteam.ToolTip = _scan.SteamRoots.Count > 0 ? string.Join("\n", _scan.SteamRoots) : "未找到 Steam 根目录";
-            TxtSideStats.Text = $"{_scan.Libraries.Count} 个库 · {_scan.Wallpapers.Count} 张壁纸（场景 {_scan.SceneCount}）";
+            SetSideStatus(T(_scan.WallpaperEngineFound ? "Side.Status.Ok" : "Side.Status.Done"), "StatusSuccessBrush");
+            TxtSideSteam.Text = F("Side.Steam.Format", _scan.ShortSteamRoot);
+            TxtSideSteam.ToolTip = _scan.SteamRoots.Count > 0 ? string.Join("\n", _scan.SteamRoots) : T("Diag.NotFound");
+            TxtSideStats.Text = F("Side.Stats.Format", _scan.Libraries.Count, _scan.Wallpapers.Count, _scan.SceneCount);
         }
         else
         {
-            SetSideStatus("未找到壁纸", "StatusWarningBrush");
-            TxtSideSteam.Text = "Steam：未找到";
+            SetSideStatus(T("Side.Status.NotFound"), "StatusWarningBrush");
+            TxtSideSteam.Text = T("Side.Steam.NotFound");
             TxtSideSteam.ToolTip = null;
-            TxtSideStats.Text = "可到「设置与诊断」手动指定目录";
+            TxtSideStats.Text = T("Side.Stats.NotFound");
         }
     }
 
@@ -553,50 +793,60 @@ public partial class MainWindow : Window
         int web = _items.Count(i => i.Type == "web");
         int other = total - scene - video - web;
 
-        LblChipAll.Text = $"全部 {total}";
-        LblChipScene.Text = $"场景 {scene}";
-        LblChipVideo.Text = $"视频 {video}";
-        LblChipWeb.Text = $"网页 {web}";
-        LblChipOther.Text = $"其他 {other}";
+        LblChipAll.Text = F("Lib.Filter.All", total);
+        LblChipScene.Text = F("Lib.Filter.Scene", scene);
+        LblChipVideo.Text = F("Lib.Filter.Video", video);
+        LblChipWeb.Text = F("Lib.Filter.Web", web);
+        LblChipOther.Text = F("Lib.Filter.Other", other);
 
-        TxtHeroScene.Text = $"场景 {scene}";
-        TxtHeroAll.Text = $"壁纸 {total}";
+        TxtHeroScene.Text = F("Hero.SceneFormat", scene);
+        TxtHeroAll.Text = F("Hero.AllFormat", total);
         TxtHeroLib.Text = _scan is { Libraries.Count: > 0 }
-            ? $"Steam 库 {_scan.Libraries.Count}"
-            : (_scan?.ManualOverrideUsed == true ? "手动目录" : "Steam 库 0");
+            ? F("Hero.SteamLibsFormat", _scan.Libraries.Count)
+            : (_scan?.ManualOverrideUsed == true ? T("Hero.ManualDir") : F("Hero.SteamLibsFormat", 0));
     }
 
     private void UpdateDiagnostics()
     {
         if (_scan == null)
         {
-            TxtDiagSummary.Text = "尚未完成检测。";
+            TxtDiagSummary.Text = T("Diag.NotReady");
             TxtDiagLog.Text = "";
+            TxtDiagDetail.Text = "";
+            TxtDiagBadge.Text = T("Settings.Env.Badge.Scanning");
+            DiagBadge.SetResourceReference(Border.BackgroundProperty, "DiagErrorBgBrush");
+            TxtDiagBadge.SetResourceReference(TextBlock.ForegroundProperty, "DiagErrorTextBrush");
             return;
         }
 
         bool ok = _scan.WallpaperEngineFound || _scan.WorkshopFound || _scan.Wallpapers.Count > 0;
         DiagBadge.SetResourceReference(Border.BackgroundProperty, ok ? "DiagSuccessBgBrush" : "DiagErrorBgBrush");
         TxtDiagBadge.SetResourceReference(TextBlock.ForegroundProperty, ok ? "DiagSuccessTextBrush" : "DiagErrorTextBrush");
-        TxtDiagBadge.Text = ok ? "检测正常" : "未找到";
+        TxtDiagBadge.Text = T(ok ? "Diag.Status.Ok" : "Diag.Status.NotFound");
 
         var sb = new StringBuilder();
-        sb.AppendLine($"Steam：{(_scan.SteamRoots.Count > 0 ? _scan.ShortSteamRoot : "未找到")}（{_scan.SteamRoots.Count} 个根目录）");
-        sb.AppendLine($"Steam 库：{_scan.Libraries.Count} 个");
-        sb.AppendLine($"Wallpaper Engine：{_scan.WallpaperEnginePath ?? "未找到"}");
-        sb.AppendLine($"创意工坊 431960：{(_scan.WorkshopPaths.Count > 0 ? string.Join("；", _scan.WorkshopPaths) : "未找到")}");
-        sb.AppendLine($"壁纸：{_scan.Wallpapers.Count} 张，其中场景 {_scan.SceneCount} 张" + (_scan.ManualOverrideUsed ? "（已应用手动目录）" : ""));
+        sb.AppendLine(F("Diag.Summary.Steam",
+            _scan.SteamRoots.Count > 0 ? _scan.ShortSteamRoot : T("Diag.NotFound"),
+            _scan.SteamRoots.Count));
+        sb.AppendLine(F("Diag.Summary.Libraries", _scan.Libraries.Count));
+        sb.AppendLine(F("Diag.Summary.We", _scan.WallpaperEnginePath ?? T("Diag.NotFound")));
+        sb.AppendLine(F("Diag.Summary.Workshop",
+            _scan.WorkshopPaths.Count > 0 ? string.Join("; ", _scan.WorkshopPaths) : T("Diag.NotFound")));
+        sb.AppendLine(F("Diag.Summary.Wallpapers",
+            _scan.Wallpapers.Count,
+            _scan.SceneCount,
+            _scan.ManualOverrideUsed ? T("Diag.ManualSuffix") : ""));
         TxtDiagSummary.Text = sb.ToString().TrimEnd();
 
         var detail = new StringBuilder();
-        detail.AppendLine("Steam 根目录：");
-        if (_scan.SteamRoots.Count == 0) detail.AppendLine("  （无）");
+        detail.AppendLine(T("Diag.Detail.SteamRoots"));
+        if (_scan.SteamRoots.Count == 0) detail.AppendLine("  " + T("Diag.None"));
         foreach (var r in _scan.SteamRoots) detail.AppendLine("  · " + r);
-        detail.AppendLine("Steam 库：");
-        if (_scan.Libraries.Count == 0) detail.AppendLine("  （无）");
+        detail.AppendLine(T("Diag.Detail.Libraries"));
+        if (_scan.Libraries.Count == 0) detail.AppendLine("  " + T("Diag.None"));
         foreach (var l in _scan.Libraries) detail.AppendLine("  · " + l);
-        detail.AppendLine("创意工坊目录：");
-        if (_scan.WorkshopPaths.Count == 0) detail.AppendLine("  （无）");
+        detail.AppendLine(T("Diag.Detail.Workshops"));
+        if (_scan.WorkshopPaths.Count == 0) detail.AppendLine("  " + T("Diag.None"));
         foreach (var w in _scan.WorkshopPaths) detail.AppendLine("  · " + w);
         TxtDiagDetail.Text = detail.ToString().TrimEnd();
 
@@ -637,7 +887,9 @@ public partial class MainWindow : Window
 
         int visible = 0;
         foreach (var _ in _view) visible++;
-        TxtCount.Text = visible == _items.Count ? $"{_items.Count} 张" : $"{visible} / {_items.Count} 张";
+        TxtCount.Text = visible == _items.Count
+            ? F("Lib.CountFormat", _items.Count)
+            : F("Lib.CountFilteredFormat", visible, _items.Count);
 
         if (!_busy && _scan != null && visible == 0)
         {
@@ -646,19 +898,19 @@ public partial class MainWindow : Window
             {
                 if (_scan.WallpaperEngineFound || _scan.WorkshopFound)
                 {
-                    TxtEmptyTitle.Text = "没有发现壁纸";
-                    TxtEmptySub.Text = "创意工坊里暂时没有可读取的壁纸。订阅一些场景壁纸后再刷新试试～";
+                    TxtEmptyTitle.Text = T("Empty.NoWallpapersTitle");
+                    TxtEmptySub.Text = T("Empty.NoWallpapersSub");
                 }
                 else
                 {
-                    TxtEmptyTitle.Text = "没找到 Wallpaper Engine";
-                    TxtEmptySub.Text = "自动检测没有找到安装目录或创意工坊目录。可以在「设置与诊断」里手动指定 wallpaper_engine 或 431960 目录，喵～";
+                    TxtEmptyTitle.Text = T("Empty.NoWeTitle");
+                    TxtEmptySub.Text = T("Empty.NoWeSub");
                 }
             }
             else
             {
-                TxtEmptyTitle.Text = "没有符合条件的壁纸";
-                TxtEmptySub.Text = "换个关键词或筛选标签试试看吧，喵～";
+                TxtEmptyTitle.Text = T("Empty.NoMatchTitle");
+                TxtEmptySub.Text = T("Empty.NoMatchSub");
             }
         }
         else
@@ -708,6 +960,7 @@ public partial class MainWindow : Window
         {
             NoSelectionPanel.Visibility = Visibility.Visible;
             SelectedPanel.Visibility = Visibility.Collapsed;
+            UpdateActionButtonsEnabled();
             return;
         }
 
@@ -726,11 +979,11 @@ public partial class MainWindow : Window
 
         bool can = item.CanExtract;
         BtnExtract.ToolTip = can
-            ? "把这张场景壁纸解包为图片"
-            : (item.Type == "scene" ? "该场景没有找到 .pkg 文件" : "仅场景（scene）类型支持用 RePKG 提取");
+            ? T("Lib.Tip.Extract.Can")
+            : T(item.Type == "scene" ? "Lib.Tip.Extract.NoPkg" : "Lib.Tip.Extract.NotScene");
         BtnImport.ToolTip = can
-            ? "把解包结果复制到 Wallpaper Engine 的 projects\\myprojects"
-            : "仅场景类型支持导入壁纸编辑器";
+            ? T("Lib.Tip.Import.Can")
+            : T("Lib.Tip.Import.Not");
 
         UpdateActionButtonsEnabled();
     }
@@ -740,8 +993,8 @@ public partial class MainWindow : Window
         if (BtnExtractAll == null) return;
         bool hasExtractable = _items.Any(i => i.CanExtract);
         BtnExtractAll.IsEnabled = !_busy && hasExtractable;
-        BtnSideRescan.IsEnabled = !_busy;
-        BtnEmptyRescan.IsEnabled = !_busy;
+        BtnSideRescan.IsEnabled = !_busy && !_queueRunning;
+        BtnEmptyRescan.IsEnabled = !_busy && !_queueRunning;
         BtnPkgExtract.IsEnabled = !_busy;
         BtnPkgOpenOut.IsEnabled = !_busy;
 
@@ -749,8 +1002,16 @@ public partial class MainWindow : Window
         {
             bool can = _selected.CanExtract;
             BtnExtract.IsEnabled = !_busy && can;
-            BtnImport.IsEnabled = !_busy && can;
+            BtnAddQueue.IsEnabled = !_busy && can;
+            BtnImport.IsEnabled = !_busy && can && !_queueRunning;
             BtnOpenSource.IsEnabled = !_busy && Directory.Exists(_selected.FolderPath);
+        }
+        else
+        {
+            BtnExtract.IsEnabled = false;
+            BtnAddQueue.IsEnabled = false;
+            BtnImport.IsEnabled = false;
+            BtnOpenSource.IsEnabled = false;
         }
     }
 
@@ -775,7 +1036,7 @@ public partial class MainWindow : Window
     {
         var dlg = new OpenFolderDialog
         {
-            Title = "选择默认输出目录",
+            Title = T("Settings.OutputDefault"),
             InitialDirectory = Directory.Exists(_settings.OutputDirectory)
                 ? _settings.OutputDirectory
                 : Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory)
@@ -786,11 +1047,27 @@ public partial class MainWindow : Window
             _settings.Save();
             UpdateOutputPathUi();
             if (_selected != null) UpdateSelectionUi();
-            ShowToast("默认输出目录已更新", false);
+            ShowToast(T("Toast.OutputUpdated"), false);
         }
     }
 
-    // ===================== 提取（单张 / 全部 / 导入） =====================
+    // ===================== 批处理队列 =====================
+
+    private ExtractionJob CreateLibraryJob(WallpaperItem item) => new()
+    {
+        Title = item.Title,
+        InputPath = item.PkgPath!,
+        OutputDirectory = GetItemOutputPath(item),
+        Kind = ExtractionJobKind.LibraryScene,
+        SourceId = item.Id,
+        SourceFolderPath = item.FolderPath,
+        OnlyImages = _settings.OnlyImages
+    };
+
+    private bool HasActiveLibraryJob(string id)
+        => _jobs.Any(j => j.Kind == ExtractionJobKind.LibraryScene &&
+                          string.Equals(j.SourceId, id, StringComparison.OrdinalIgnoreCase) &&
+                          j.Status is ExtractionJobStatus.Waiting or ExtractionJobStatus.Running);
 
     private async Task<bool> EnsureRepkgAsync()
     {
@@ -814,15 +1091,49 @@ public partial class MainWindow : Window
         return !string.IsNullOrWhiteSpace(_repkgExe) && File.Exists(_repkgExe);
     }
 
+    private void AddToQueue_Click(object sender, RoutedEventArgs e)
+    {
+        if (_busy || _selected == null) return;
+        if (!_selected.CanExtract)
+        {
+            ShowToast(T("Toast.NotScene"), false);
+            return;
+        }
+        if (HasActiveLibraryJob(_selected.Id))
+        {
+            ShowToast(T("Queue.Toast.AlreadyQueued"), false);
+            return;
+        }
+        var job = CreateLibraryJob(_selected);
+        _jobs.Add(job);
+        UpdateQueueUi();
+        ShowToast(F("Queue.Toast.AddedSingle", job.Title), false);
+    }
+
     private async void ExtractSelected_Click(object sender, RoutedEventArgs e)
     {
         if (_busy || _selected == null) return;
         if (!_selected.CanExtract)
         {
-            ShowToast("这张壁纸不是场景类型，无法用 RePKG 提取图片。", false);
+            ShowToast(T("Toast.NotScene"), false);
             return;
         }
-        await RunExtractionAsync(new List<WallpaperItem> { _selected }, batch: false);
+        if (HasActiveLibraryJob(_selected.Id))
+        {
+            SwitchPage("queue");
+            ShowToast(T("Queue.Toast.AlreadyQueued"), false);
+            return;
+        }
+        var job = CreateLibraryJob(_selected);
+        _jobs.Add(job);
+        UpdateQueueUi();
+        SwitchPage("queue");
+        if (_queueRunning)
+        {
+            ShowToast(F("Queue.Toast.AddedSingle", job.Title), false);
+            return;
+        }
+        await StartQueueIfNeededAsync();
     }
 
     private async void ExtractAll_Click(object sender, RoutedEventArgs e)
@@ -831,116 +1142,466 @@ public partial class MainWindow : Window
         var scenes = _items.Where(i => i.CanExtract).ToList();
         if (scenes.Count == 0)
         {
-            ShowToast("没有可提取的场景壁纸（需要包含 .pkg 文件）。", false);
+            ShowToast(T("Queue.Toast.NoScenes"), false);
             return;
         }
+
         var confirm = MessageBox.Show(
             this,
-            $"将依次提取 {scenes.Count} 张场景壁纸到：\n{_settings.OutputDirectory}\n（每张壁纸会建立独立子文件夹）\n\n已存在的同名文件会被覆盖，继续吗？",
-            "全部提取",
+            F("Queue.Confirm.AllBody", scenes.Count, _settings.OutputDirectory),
+            T("Queue.Confirm.AllTitle"),
             MessageBoxButton.YesNo,
             MessageBoxImage.Question);
         if (confirm != MessageBoxResult.Yes) return;
-        await RunExtractionAsync(scenes, batch: true);
+
+        int added = 0;
+        foreach (var item in scenes)
+        {
+            if (HasActiveLibraryJob(item.Id)) continue;
+            _jobs.Add(CreateLibraryJob(item));
+            added++;
+        }
+        if (added == 0)
+        {
+            SwitchPage("queue");
+            ShowToast(T("Queue.Toast.AlreadyQueued"), false);
+            return;
+        }
+        UpdateQueueUi();
+        SwitchPage("queue");
+        if (_queueRunning)
+        {
+            ShowToast(F("Queue.Toast.Added", added), false);
+            return;
+        }
+        await StartQueueIfNeededAsync();
     }
 
-    private async Task RunExtractionAsync(List<WallpaperItem> list, bool batch)
+    private async Task StartQueueIfNeededAsync()
     {
-        if (_busy || list.Count == 0) return;
-        if (!await EnsureRepkgAsync()) return;
-        if (_busy) return;
+        if (_queueRunning || _queueStarting) return;
+        if (!_jobs.Any(j => j.Status == ExtractionJobStatus.Waiting))
+        {
+            ShowToast(T("Queue.Toast.NoWaiting"), false);
+            return;
+        }
+        _queueStarting = true;
+        try
+        {
+            if (!await EnsureRepkgAsync()) return;
+            if (_queueRunning) return;
+            StartQueueWorker();
+        }
+        finally
+        {
+            _queueStarting = false;
+        }
+    }
 
-        string exe = _repkgExe;
-        bool onlyImages = _settings.OnlyImages;
-        string outRoot = _settings.OutputDirectory;
+    private void StartQueueWorker()
+    {
+        if (_queueRunning) return;
+        _queueRunning = true;
+        _queueCancelRequested = false;
+        UpdateQueueUi();
+        _ = ProcessQueueAsync();
+    }
+
+    private async void QueueStart_Click(object sender, RoutedEventArgs e)
+    {
+        if (_queueRunning) return;
+        if (!_jobs.Any(j => j.Status == ExtractionJobStatus.Waiting))
+        {
+            ShowToast(T("Queue.Toast.NoWaiting"), false);
+            return;
+        }
+        await StartQueueIfNeededAsync();
+    }
+
+    private void QueueCancel_Click(object sender, RoutedEventArgs e)
+    {
+        if (!_queueRunning) return;
+        _queueCancelRequested = true;
+        try
+        {
+            _jobCts?.Cancel();
+            _extractCts?.Cancel();
+            TxtQueueCurrentLog.Text = T("Busy.Canceling");
+        }
+        catch { }
+        UpdateQueueUi();
+    }
+
+    private async void QueueRetryFailed_Click(object sender, RoutedEventArgs e)
+    {
+        await RetryFailedJobsAsync();
+    }
+
+    private async Task RetryFailedJobsAsync()
+    {
+        if (_queueRunning) return;
+        bool any = false;
+        foreach (var job in _jobs.Where(j => j.Status == ExtractionJobStatus.Failed))
+        {
+            job.ResetForRetry();
+            any = true;
+        }
+        if (!any)
+        {
+            ShowToast(T("Queue.Toast.NoWaiting"), false);
+            return;
+        }
+        _lastFailures = Array.Empty<ExtractionFailureInfo>();
+        UpdateQueueUi();
+        SwitchPage("queue");
+        await StartQueueIfNeededAsync();
+    }
+
+    private void QueueClear_Click(object sender, RoutedEventArgs e)
+    {
+        if (_queueRunning) return;
+        var toRemove = _jobs.Where(j => j.Status is ExtractionJobStatus.Completed or ExtractionJobStatus.Canceled).ToList();
+        foreach (var job in toRemove) _jobs.Remove(job);
+        if (toRemove.Count > 0)
+        {
+            _lastFailures = Array.Empty<ExtractionFailureInfo>();
+            UpdateQueueUi();
+        }
+    }
+
+    private void QueueGoLibrary_Click(object sender, RoutedEventArgs e)
+    {
+        SwitchPage("library");
+    }
+
+    private void OnQueueLog(ExtractionJob job, string line)
+    {
+        if (string.IsNullOrWhiteSpace(line)) return;
+        ExtractionLogBuffer.Add("repkg", line);
+        if (line.StartsWith("* Reading:", StringComparison.OrdinalIgnoreCase)) return;
+
+        void Apply()
+        {
+            if (job.Status != ExtractionJobStatus.Running) return;
+            _lastLogLine = line;
+            TxtQueueCurrentLog.Text = Shorten(line, 110);
+        }
+        if (Dispatcher.CheckAccess()) Apply();
+        else Dispatcher.BeginInvoke(new Action(Apply));
+    }
+
+    private void UpdateJobProgress(ExtractionJob job, double percent)
+    {
+        if (job.Status != ExtractionJobStatus.Running) return;
+        job.Progress = Math.Min(99, Math.Max(job.Progress, percent));
+        UpdateQueueProgressUi();
+    }
+
+    private async Task ProcessQueueAsync()
+    {
+        _queueCancelRequested = false;
+        _extractCts?.Dispose();
+        _extractCts = new CancellationTokenSource();
+        var queueCt = _extractCts.Token;
+        var sw = Stopwatch.StartNew();
+        bool canceledByUser = false;
+
+        SwitchPage("queue");
+        UpdateQueueUi();
 
         try
         {
-            Directory.CreateDirectory(outRoot);
+            while (!queueCt.IsCancellationRequested)
+            {
+                var job = _jobs.FirstOrDefault(j => j.Status == ExtractionJobStatus.Waiting);
+                if (job == null) break;
+
+                _currentJob = job;
+                job.Status = ExtractionJobStatus.Running;
+                job.Progress = 0;
+                job.ImageCount = 0;
+                job.ErrorMessage = "";
+                _lastLogLine = "";
+                TxtQueueCurrentLog.Text = T("Queue.Progress.Starting");
+                UpdateQueueUi();
+
+                if (string.IsNullOrWhiteSpace(_repkgExe) || !File.Exists(_repkgExe))
+                {
+                    bool ready = await EnsureRepkgAsync();
+                    if (!ready)
+                    {
+                        job.Status = ExtractionJobStatus.Failed;
+                        job.ErrorMessage = T("Queue.Error.EngineNotReady");
+                        ExtractionLogBuffer.Add("queue", $"FAILED {job.Title} | engine not ready");
+                        _currentJob = null;
+                        UpdateQueueUi();
+                        continue;
+                    }
+                }
+
+                ExtractionLogBuffer.Add("queue", $"START {job.Title} | in={job.InputPath} | out={job.OutputDirectory}");
+                _jobCts?.Dispose();
+                _jobCts = new CancellationTokenSource();
+                using var linked = CancellationTokenSource.CreateLinkedTokenSource(queueCt, _jobCts.Token);
+                _queuePulseTimer?.Start();
+
+                RepkgResult result;
+                try
+                {
+                    result = await RepkgRunner.ExtractAsync(
+                        _repkgExe,
+                        job.InputPath,
+                        job.OutputDirectory,
+                        job.OnlyImages,
+                        line => OnQueueLog(job, line),
+                        linked.Token,
+                        percent =>
+                        {
+                            if (Dispatcher.CheckAccess()) UpdateJobProgress(job, percent);
+                            else Dispatcher.BeginInvoke(new Action(() => UpdateJobProgress(job, percent)));
+                        });
+                }
+                catch (Exception ex)
+                {
+                    result = new RepkgResult
+                    {
+                        Success = false,
+                        OutputDirectory = job.OutputDirectory,
+                        Message = ex.Message
+                    };
+                }
+                finally
+                {
+                    _queuePulseTimer?.Stop();
+                    _jobCts?.Dispose();
+                    _jobCts = null;
+                }
+
+                if (result.Success)
+                {
+                    job.Progress = 100;
+                    job.ImageCount = result.ImageCount;
+                    job.Status = ExtractionJobStatus.Completed;
+                    _lastOutputDir = job.OutputDirectory;
+                    ExtractionLogBuffer.Add("queue", $"DONE {job.Title} images={result.ImageCount} out={job.OutputDirectory}");
+                }
+                else if (result.Canceled || queueCt.IsCancellationRequested || _queueCancelRequested)
+                {
+                    job.Status = ExtractionJobStatus.Canceled;
+                    job.Progress = 0;
+                    job.ErrorMessage = "";
+                    canceledByUser = true;
+                    ExtractionLogBuffer.Add("queue", $"CANCELED {job.Title}");
+                    _currentJob = null;
+                    UpdateQueueUi();
+                    break;
+                }
+                else
+                {
+                    job.Status = ExtractionJobStatus.Failed;
+                    job.ErrorMessage = Shorten(result.Message, 240);
+                    ExtractionLogBuffer.Add("queue", $"FAILED {job.Title} | {result.Message}");
+                }
+
+                _currentJob = null;
+                UpdateQueueUi();
+            }
         }
-        catch (Exception ex)
+        finally
         {
-            ShowToast("无法创建输出目录：" + ex.Message, false);
+            _queuePulseTimer?.Stop();
+            _jobCts?.Dispose();
+            _jobCts = null;
+            _currentJob = null;
+            _queueRunning = false;
+            _queueCancelRequested = false;
+            UpdateQueueUi();
+            UpdateActionButtonsEnabled();
+        }
+
+        if (canceledByUser || queueCt.IsCancellationRequested)
+        {
+            ShowToast(T("Queue.Toast.Canceled"), false);
             return;
         }
 
-        _extractCts?.Dispose();
-        _extractCts = new CancellationTokenSource();
-        var ct = _extractCts.Token;
+        int totalCompleted = _jobs.Count(j => j.Status == ExtractionJobStatus.Completed);
+        int totalFailed = _jobs.Count(j => j.Status == ExtractionJobStatus.Failed);
+        int totalImages = _jobs.Where(j => j.Status == ExtractionJobStatus.Completed).Sum(j => j.ImageCount);
 
-        SetBusy(true, BusyMode.Extract);
-        StartBusyLogTimer();
-        ExtractProgress.Value = 0;
-        TxtBusyTitle.Text = batch ? "正在批量提取场景壁纸…" : "正在解包壁纸…";
-        TxtBusySub.Text = "";
-
-        int ok = 0, failed = 0, totalImages = 0;
-        string lastError = "";
-        var sw = Stopwatch.StartNew();
-
-        for (int i = 0; i < list.Count; i++)
+        if (totalFailed == 0)
         {
-            if (ct.IsCancellationRequested) break;
-            var item = list[i];
-            string outDir = GetItemOutputPath(item);
-            TxtBusySub.Text = batch ? $"({i + 1}/{list.Count}) {item.Title}" : item.Title;
-            ExtractProgress.Value = (double)i / list.Count * 100;
-            _lastLogLine = "正在启动 RePKG.exe…";
-
-            var result = await RepkgRunner.ExtractAsync(
-                exe,
-                item.PkgPath!,
-                outDir,
-                onlyImages,
-                line => _lastLogLine = line,
-                ct);
-
-            if (result.Success)
+            if (totalCompleted > 0)
             {
-                ok++;
-                totalImages += result.ImageCount;
-                _lastOutputDir = outDir;
+                string msg = F("Queue.Toast.AllDone", totalCompleted, totalImages, sw.Elapsed.TotalSeconds.ToString("0.#"));
+                ShowToast(msg, true, _settings.OutputDirectory);
             }
-            else
+            return;
+        }
+
+        var failures = _jobs
+            .Where(j => j.Status == ExtractionJobStatus.Failed)
+            .Select(j => new ExtractionFailureInfo(j.Title, j.InputPath, j.OutputDirectory, j.ErrorMessage))
+            .ToList();
+        await ShowFailureDialogAsync(failures, canRetry: true, fromQueue: true);
+    }
+
+    private void UpdateQueueProgressUi()
+    {
+        if (QueueOverallProgress == null) return;
+        int total = _jobs.Count;
+        double sum = 0;
+        foreach (var job in _jobs)
+        {
+            sum += job.Status switch
             {
-                failed++;
-                lastError = result.Message;
-                if (result.Canceled) break;
-            }
+                ExtractionJobStatus.Completed => 100,
+                ExtractionJobStatus.Failed => 100,
+                ExtractionJobStatus.Running => Math.Clamp(job.Progress, 0, 100),
+                _ => 0
+            };
         }
+        double overall = total == 0 ? 0 : sum / total;
+        QueueOverallProgress.Value = overall;
+        TxtQueuePercent.Text = $"{overall:0}%";
 
-        ExtractProgress.Value = 100;
-        StopBusyLogTimer();
-        SetBusy(false);
+        int completed = _jobs.Count(j => j.Status == ExtractionJobStatus.Completed);
+        int failed = _jobs.Count(j => j.Status == ExtractionJobStatus.Failed);
+        int canceled = _jobs.Count(j => j.Status == ExtractionJobStatus.Canceled);
+        int waiting = _jobs.Count(j => j.Status == ExtractionJobStatus.Waiting);
 
-        if (ct.IsCancellationRequested)
+        if (total == 0)
+            TxtQueueSummary.Text = T("Queue.Summary.Empty");
+        else if (_queueRunning)
         {
-            ShowToast("已取消提取", false);
+            int index = _currentJob != null ? _jobs.IndexOf(_currentJob) + 1 : Math.Min(completed + failed + canceled + 1, total);
+            TxtQueueSummary.Text = F("Queue.Summary.Running", Math.Clamp(index, 1, total), total, _currentJob?.Title ?? "");
         }
-        else if (failed == 0)
+        else if (waiting > 0)
         {
-            string msg = batch
-                ? $"全部完成！{ok} 张壁纸，共 {totalImages} 张图片（{sw.Elapsed.TotalSeconds:0.#}s）"
-                : $"完成！共提取 {totalImages} 张图片（{sw.Elapsed.TotalSeconds:0.#}s）";
-            ShowToast(msg, true, outRoot);
+            TxtQueueSummary.Text = canceled > 0
+                ? F("Queue.Summary.Canceled", waiting)
+                : F("Queue.Summary.Ready", waiting);
         }
-        else if (ok > 0)
-        {
-            ShowToast($"完成 {ok} 张，失败 {failed} 张：{Shorten(lastError, 60)}", true, outRoot);
-        }
+        else if (canceled > 0 && failed == 0 && completed == 0)
+            TxtQueueSummary.Text = F("Queue.Summary.Canceled", 0);
+        else if (canceled > 0)
+            TxtQueueSummary.Text = F("Queue.Summary.FinishedWithCanceled", completed, canceled, failed);
+        else if (failed > 0 && completed == 0)
+            TxtQueueSummary.Text = F("Queue.Summary.Failed", failed);
         else
+            TxtQueueSummary.Text = F("Queue.Summary.Completed", completed, failed);
+    }
+
+    private void UpdateQueueUi()
+    {
+        if (QueueOverallProgress == null || TxtQueueSummary == null) return;
+        int total = _jobs.Count;
+        int waiting = _jobs.Count(j => j.Status == ExtractionJobStatus.Waiting);
+        int failed = _jobs.Count(j => j.Status == ExtractionJobStatus.Failed);
+        int completedOrCanceled = _jobs.Count(j => j.Status is ExtractionJobStatus.Completed or ExtractionJobStatus.Canceled);
+
+        QueueEmptyState.Visibility = total == 0 ? Visibility.Visible : Visibility.Collapsed;
+        QueueList.Visibility = total == 0 ? Visibility.Collapsed : Visibility.Visible;
+
+        BtnQueueStart.IsEnabled = !_queueRunning && waiting > 0;
+        BtnQueueCancel.IsEnabled = _queueRunning && !_queueCancelRequested;
+        BtnQueueRetryFailed.IsEnabled = !_queueRunning && failed > 0;
+        BtnQueueClear.IsEnabled = !_queueRunning && completedOrCanceled > 0;
+
+        int badge = waiting + _jobs.Count(j => j.Status == ExtractionJobStatus.Running);
+        if (QueueNavBadge != null)
         {
-            ShowToast("提取失败：" + Shorten(lastError, 90), false);
+            QueueNavBadge.Visibility = badge > 0 ? Visibility.Visible : Visibility.Collapsed;
+            TxtQueueBadge.Text = badge.ToString();
+        }
+
+        UpdateQueueProgressUi();
+    }
+
+    // ===================== 提取失败提示与诊断包 =====================
+
+    private async Task ShowFailureDialogAsync(IReadOnlyList<ExtractionFailureInfo> failures, bool canRetry, bool fromQueue)
+    {
+        if (failures.Count == 0) return;
+        _lastFailures = failures.ToList();
+        var dlg = new ExtractionFailedDialog(failures, canRetry) { Owner = this };
+        dlg.ShowDialog();
+        if (dlg.ExportDiagnosticsRequested)
+        {
+            ExportDiagnosticsInteractive();
+            return;
+        }
+        if (dlg.RetryRequested && canRetry && fromQueue)
+            await RetryFailedJobsAsync();
+    }
+
+    private List<ExtractionFailureInfo> CollectFailures()
+    {
+        var list = _jobs
+            .Where(j => j.Status == ExtractionJobStatus.Failed)
+            .Select(j => new ExtractionFailureInfo(j.Title, j.InputPath, j.OutputDirectory, j.ErrorMessage))
+            .ToList();
+        foreach (var failure in _lastFailures)
+        {
+            if (!list.Any(x => string.Equals(x.InputPath, failure.InputPath, StringComparison.OrdinalIgnoreCase) &&
+                                string.Equals(x.OutputDirectory, failure.OutputDirectory, StringComparison.OrdinalIgnoreCase) &&
+                                string.Equals(x.ErrorMessage, failure.ErrorMessage, StringComparison.Ordinal)))
+                list.Add(failure);
+        }
+        return list;
+    }
+
+    private void ExportDiagnostics_Click(object sender, RoutedEventArgs e)
+    {
+        ExportDiagnosticsInteractive();
+    }
+
+    private void ExportDiagnosticsInteractive()
+    {
+        var dlg = new SaveFileDialog
+        {
+            Title = T("Settings.Diag.DialogTitle"),
+            Filter = "ZIP (*.zip)|*.zip",
+            FileName = $"NekoPKG-diagnostics-{DateTime.Now:yyyyMMdd-HHmmss}.zip",
+            DefaultExt = ".zip",
+            AddExtension = true,
+            OverwritePrompt = true,
+            InitialDirectory = Directory.Exists(_settings.OutputDirectory)
+                ? _settings.OutputDirectory
+                : Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory)
+        };
+        if (dlg.ShowDialog(this) != true) return;
+
+        try
+        {
+            var context = new DiagnosticContext(
+                _settings,
+                _scan,
+                _lastEngineCheck,
+                _jobs.ToList(),
+                CollectFailures());
+            DiagnosticPackageService.Create(dlg.FileName, context);
+            _lastFailures = Array.Empty<ExtractionFailureInfo>();
+            TxtDiagExportStatus.Text = F("Settings.Diag.Saved", dlg.FileName);
+            ShowToast(F("Settings.Diag.Saved", dlg.FileName), true, Path.GetDirectoryName(dlg.FileName) ?? _settings.OutputDirectory);
+        }
+        catch (Exception ex)
+        {
+            TxtDiagExportStatus.Text = F("Settings.Diag.Failed", ex.Message);
+            ShowToast(F("Toast.DiagFailed", ex.Message), false);
         }
     }
 
+    // ===================== 导入壁纸编辑器 =====================
+
     private async void ImportToEditor_Click(object sender, RoutedEventArgs e)
     {
-        if (_busy || _selected == null) return;
+        if (_busy || _queueRunning || _selected == null) return;
         var item = _selected;
         if (!item.CanExtract)
         {
-            ShowToast("仅场景类型壁纸可以导入壁纸编辑器。", false);
+            ShowToast(T("Toast.ImportOnlyScene"), false);
             return;
         }
         if (!await EnsureRepkgAsync()) return;
@@ -953,7 +1614,7 @@ public partial class MainWindow : Window
         }
         if (string.IsNullOrWhiteSpace(wePath) || !Directory.Exists(wePath))
         {
-            ShowToast("没有找到 Wallpaper Engine，请先到「设置与诊断」手动指定安装目录。", false);
+            ShowToast(T("Toast.NoWe"), false);
             return;
         }
 
@@ -964,7 +1625,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            ShowToast("无法创建导入目录：" + ex.Message, false);
+            ShowToast(F("Toast.ImportCreateFailed", ex.Message), false);
             return;
         }
 
@@ -974,10 +1635,10 @@ public partial class MainWindow : Window
 
         SetBusy(true, BusyMode.Extract);
         StartBusyLogTimer();
-        TxtBusyTitle.Text = "正在导入壁纸编辑器…";
+        TxtBusyTitle.Text = T("Busy.Import.Title");
         TxtBusySub.Text = item.Title;
         ExtractProgress.Value = 0;
-        _lastLogLine = "正在解包（保留完整工程文件）…";
+        _lastLogLine = "";
 
         // 导入需要完整的 .json / .tex 内容，因此强制 onlyImages: false
         var result = await RepkgRunner.ExtractAsync(_repkgExe, item.PkgPath!, target, false, line => _lastLogLine = line, ct);
@@ -999,13 +1660,24 @@ public partial class MainWindow : Window
             _lastOutputDir = target;
             StopBusyLogTimer();
             SetBusy(false);
-            ShowToast("已导入到 Wallpaper Engine 的 projects\\myprojects，打开壁纸编辑器即可看到～", true, target);
+            ShowToast(T("Toast.ImportDone"), true, target);
         }
         else
         {
             StopBusyLogTimer();
             SetBusy(false);
-            ShowToast(result.Canceled ? "已取消导入" : "导入失败：" + Shorten(result.Message, 90), false);
+            if (result.Canceled)
+            {
+                ShowToast(T("Toast.ImportCanceled"), false);
+            }
+            else
+            {
+                ShowToast(F("Toast.ImportFailed", Shorten(result.Message, 90)), false);
+                await ShowFailureDialogAsync(
+                    new[] { new ExtractionFailureInfo(item.Title, item.PkgPath!, target, result.Message) },
+                    canRetry: false,
+                    fromQueue: false);
+            }
         }
     }
 
@@ -1034,7 +1706,7 @@ public partial class MainWindow : Window
         try
         {
             _extractCts?.Cancel();
-            TxtBusyTitle.Text = "正在取消…";
+            TxtBusyTitle.Text = T("Busy.Canceling");
             BtnCancelExtract.IsEnabled = false;
         }
         catch { }
@@ -1053,63 +1725,93 @@ public partial class MainWindow : Window
         _busyLogTimer?.Stop();
     }
 
-    // ===================== PKG / MPKG 手动提取 =====================
+    // ===================== PKG / MPKG 手动提取（支持多文件队列） =====================
 
     private void PkgDropZone_Click(object sender, MouseButtonEventArgs e)
     {
         if (_busy) return;
         var dlg = new OpenFileDialog
         {
-            Title = "选择 PKG / MPKG 文件",
-            Filter = "PKG / MPKG 文件|*.pkg;*.mpkg|所有文件|*.*",
-            CheckFileExists = true
+            Title = T("Pkg.Dialog.ChooseFile"),
+            Filter = T("Pkg.Filter.Pkg"),
+            CheckFileExists = true,
+            Multiselect = true
         };
-        if (dlg.ShowDialog(this) == true)
-            SetPkgFile(dlg.FileName);
+        if (dlg.ShowDialog(this) == true && dlg.FileNames.Length > 0)
+            SetPkgFiles(dlg.FileNames);
     }
 
     private void PkgDropZone_DragOver(object sender, DragEventArgs e)
     {
-        e.Effects = e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None;
+        e.Effects = !_busy && e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None;
         e.Handled = true;
     }
 
     private void PkgDropZone_Drop(object sender, DragEventArgs e)
     {
         if (_busy) return;
-        if (e.Data.GetData(DataFormats.FileDrop) is string[] files)
+        if (e.Data.GetDataPresent(DataFormats.FileDrop) && e.Data.GetData(DataFormats.FileDrop) is string[] files)
         {
-            var file = files.FirstOrDefault(f =>
-                Path.GetExtension(f).Equals(".pkg", StringComparison.OrdinalIgnoreCase) ||
-                Path.GetExtension(f).Equals(".mpkg", StringComparison.OrdinalIgnoreCase));
-            if (file != null)
-                SetPkgFile(file);
+            var valid = files.Where(IsPkgFile).ToList();
+            if (valid.Count > 0)
+                SetPkgFiles(valid);
             else if (files.Length > 0)
-                TxtPkgStatus.Text = "请选择 .pkg / .mpkg 文件";
+                SetPkgStatus("Pkg.Status.BadType");
         }
         e.Handled = true;
     }
 
-    private void SetPkgFile(string path)
+    private static bool IsPkgFile(string path)
     {
-        if (!File.Exists(path)) return;
+        if (!File.Exists(path)) return false;
         string ext = Path.GetExtension(path);
-        if (!ext.Equals(".pkg", StringComparison.OrdinalIgnoreCase) && !ext.Equals(".mpkg", StringComparison.OrdinalIgnoreCase))
+        return ext.Equals(".pkg", StringComparison.OrdinalIgnoreCase) || ext.Equals(".mpkg", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private void SetPkgFiles(IEnumerable<string> paths)
+    {
+        var valid = new List<string>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var path in paths)
         {
-            TxtPkgStatus.Text = "文件类型不支持";
+            if (!IsPkgFile(path)) continue;
+            string full;
+            try { full = Path.GetFullPath(path); } catch { continue; }
+            if (seen.Add(full)) valid.Add(full);
+        }
+        if (valid.Count == 0)
+        {
+            SetPkgStatus("Pkg.Status.BadType");
             return;
         }
 
-        _pkgFilePath = path;
-        TxtPkgFile.Text = path;
-        TxtPkgFile.ToolTip = path;
-
-        string outDefault = Path.Combine(_settings.OutputDirectory, RepkgRunner.SanitizeFolderName(Path.GetFileNameWithoutExtension(path)) + "_extracted");
-        TxtPkgOut.Text = outDefault;
-        TxtPkgOut.ToolTip = outDefault;
-        TxtPkgStatus.Text = "已选择文件";
+        _pkgFiles.Clear();
+        _pkgFiles.AddRange(valid);
         PkgResultCard.Visibility = Visibility.Collapsed;
-        TxtPkgLog.Text = $"已选择：{path}\n默认输出目录：{outDefault}\n点击「开始提取」即可解包～";
+
+        if (_pkgFiles.Count == 1)
+        {
+            string path = _pkgFiles[0];
+            TxtPkgFile.Text = path;
+            TxtPkgFile.ToolTip = path;
+            string outDefault = Path.Combine(_settings.OutputDirectory,
+                RepkgRunner.SanitizeFolderName(Path.GetFileNameWithoutExtension(path)) + "_extracted");
+            TxtPkgOut.Text = outDefault;
+            TxtPkgOut.ToolTip = outDefault;
+            SetPkgStatus("Pkg.Status.Selected");
+            TxtPkgLog.Text = F("Pkg.Log.SelectedFormat", path, outDefault);
+        }
+        else
+        {
+            TxtPkgFile.Text = F("Pkg.Status.SelectedMany", _pkgFiles.Count);
+            TxtPkgFile.ToolTip = string.Join("\n", _pkgFiles);
+            string outRoot = Path.Combine(_settings.OutputDirectory, "pkg_output");
+            TxtPkgOut.Text = outRoot;
+            TxtPkgOut.ToolTip = outRoot;
+            SetPkgStatus("Pkg.Status.SelectedMany", _pkgFiles.Count);
+            string fileList = string.Join("\n", _pkgFiles.Select(f => "  · " + f));
+            TxtPkgLog.Text = F("Pkg.Log.SelectedManyFormat", _pkgFiles.Count, fileList);
+        }
     }
 
     private void BrowsePkgOut_Click(object sender, RoutedEventArgs e)
@@ -1117,7 +1819,7 @@ public partial class MainWindow : Window
         var current = TxtPkgOut.Text.Trim();
         var dlg = new OpenFolderDialog
         {
-            Title = "选择输出目录",
+            Title = T("Pkg.Dialog.ChooseOutput"),
             InitialDirectory = Directory.Exists(current)
                 ? current
                 : (Directory.Exists(_settings.OutputDirectory)
@@ -1137,7 +1839,7 @@ public partial class MainWindow : Window
         if (string.IsNullOrWhiteSpace(path)) return;
         if (!Directory.Exists(path))
         {
-            ShowToast("输出目录还不存在，提取一次后就会创建啦～", false);
+            ShowToast(T("Toast.OutputMissing"), false);
             return;
         }
         OpenFolder(path);
@@ -1146,126 +1848,136 @@ public partial class MainWindow : Window
     private async void PkgExtract_Click(object sender, RoutedEventArgs e)
     {
         if (_busy) return;
-        if (string.IsNullOrWhiteSpace(_pkgFilePath) || !File.Exists(_pkgFilePath))
+        if (_pkgFiles.Count == 0)
         {
-            TxtPkgStatus.Text = "请先选择文件";
+            SetPkgStatus("Pkg.Status.NeedFile");
             return;
         }
-        string outDir = TxtPkgOut.Text.Trim();
-        if (string.IsNullOrWhiteSpace(outDir))
+        string outRoot = TxtPkgOut.Text.Trim();
+        if (string.IsNullOrWhiteSpace(outRoot))
         {
-            TxtPkgStatus.Text = "请选择输出目录";
+            SetPkgStatus("Pkg.Status.NeedOutput");
             return;
         }
-        if (!await EnsureRepkgAsync()) return;
-        if (_busy) return;
-        if (string.IsNullOrWhiteSpace(_pkgFilePath) || !File.Exists(_pkgFilePath))
-        {
-            TxtPkgStatus.Text = "请先选择文件";
-            return;
-        }
-
         bool onlyImages = ChkPkgOnlyImages.IsChecked == true;
 
-        bool outputHasEntries;
-        try
+        if (_pkgFiles.Count == 1)
         {
-            outputHasEntries = Directory.Exists(outDir) && Directory.EnumerateFileSystemEntries(outDir).Any();
-        }
-        catch
-        {
-            outputHasEntries = true;
-        }
-        if (outputHasEntries)
-        {
-            string cleanupNote = onlyImages
-                ? "本次新生成的 .tex / .json 等中间文件会被清理，目录中原有文件不会被主动删除。"
-                : "本次解包生成的文件会保留在目录中。";
-            var confirm = MessageBox.Show(
-                this,
-                $"输出目录已存在且不为空：\n{outDir}\n\n同名文件会被覆盖；{cleanupNote}\n\n继续吗？",
-                "输出目录非空",
-                MessageBoxButton.YesNo,
-                MessageBoxImage.Warning);
-            if (confirm != MessageBoxResult.Yes) return;
-        }
-
-        _busy = true;
-        UpdateActionButtonsEnabled();
-        BtnPkgExtract.Content = "提取中…";
-        TxtPkgStatus.Text = "正在提取…";
-        PkgResultCard.Visibility = Visibility.Collapsed;
-        TxtPkgLog.Text = "";
-        while (_pkgLogQueue.TryDequeue(out _)) { }
-        _pkgLogTimer?.Start();
-
-        _extractCts?.Dispose();
-        _extractCts = new CancellationTokenSource();
-        var ct = _extractCts.Token;
-
-        var result = await RepkgRunner.ExtractAsync(
-            _repkgExe,
-            _pkgFilePath,
-            outDir,
-            onlyImages,
-            line =>
+            string file = _pkgFiles[0];
+            if (!File.Exists(file))
             {
-                // 过滤掉冗长的逐条 Reading 行，保留关键输出
-                if (line.StartsWith("* Reading:", StringComparison.OrdinalIgnoreCase)) return;
-                if (_pkgLogQueue.Count < 4000) _pkgLogQueue.Enqueue(line);
-            },
-            ct);
-
-        _pkgLogTimer?.Stop();
-        FlushPkgLog();
-        _busy = false;
-        BtnPkgExtract.Content = "开始提取";
-        UpdateActionButtonsEnabled();
-
-        if (result.Success)
-        {
-            TxtPkgStatus.Text = "提取完成";
-            PkgResultCard.Visibility = Visibility.Visible;
-            PkgResultCard.SetResourceReference(Border.BackgroundProperty, "SuccessBgBrush");
-            PkgResultCard.SetResourceReference(Border.BorderBrushProperty, "SuccessBorderBrush");
-            TxtPkgResult.SetResourceReference(TextBlock.ForegroundProperty, "SuccessTextBrush");
-            TxtPkgResult.Text = $"{result.Message}\n输出目录：{outDir}";
-            _lastOutputDir = outDir;
-            AppendPkgLog($">>> {result.Message} 输出目录：{outDir}");
-            ShowToast($"PKG 提取完成，共 {result.ImageCount} 张图片", true, outDir);
+                SetPkgStatus("Pkg.Status.NeedFile");
+                return;
+            }
+            bool outputHasEntries;
+            try
+            {
+                outputHasEntries = Directory.Exists(outRoot) && Directory.EnumerateFileSystemEntries(outRoot).Any();
+            }
+            catch
+            {
+                outputHasEntries = true;
+            }
+            if (outputHasEntries)
+            {
+                string cleanupNote = onlyImages
+                    ? T("Pkg.Confirm.OutputNote.ImagesOnly")
+                    : T("Pkg.Confirm.OutputNote.Full");
+                var confirm = MessageBox.Show(
+                    this,
+                    F("Pkg.Confirm.OutputBody", outRoot, cleanupNote),
+                    T("Pkg.Confirm.OutputTitle"),
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Warning);
+                if (confirm != MessageBoxResult.Yes) return;
+            }
         }
         else
         {
-            TxtPkgStatus.Text = result.Canceled ? "已取消" : "提取失败";
-            PkgResultCard.Visibility = Visibility.Visible;
-            PkgResultCard.SetResourceReference(Border.BackgroundProperty, "DangerBgBrush");
-            PkgResultCard.SetResourceReference(Border.BorderBrushProperty, "DangerBorderBrush");
-            TxtPkgResult.SetResourceReference(TextBlock.ForegroundProperty, "DangerTextBrush");
-            TxtPkgResult.Text = "提取失败：" + result.Message;
-            AppendPkgLog(">>> 提取失败：" + result.Message);
+            if (_pkgFiles.Any(f => !File.Exists(f)))
+            {
+                SetPkgStatus("Pkg.Status.NeedFile");
+                return;
+            }
+            var confirm = MessageBox.Show(
+                this,
+                F("Pkg.Multi.ConfirmBody", _pkgFiles.Count),
+                T("Pkg.Multi.ConfirmTitle"),
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Question);
+            if (confirm != MessageBoxResult.Yes) return;
         }
+
+        var jobs = new List<ExtractionJob>();
+        if (_pkgFiles.Count == 1)
+        {
+            string file = _pkgFiles[0];
+            jobs.Add(new ExtractionJob
+            {
+                Title = Path.GetFileName(file),
+                InputPath = file,
+                OutputDirectory = outRoot,
+                Kind = ExtractionJobKind.ManualPkg,
+                OnlyImages = onlyImages
+            });
+        }
+        else
+        {
+            var usedNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var file in _pkgFiles)
+            {
+                string baseName = RepkgRunner.SanitizeFolderName(Path.GetFileNameWithoutExtension(file));
+                string folder = baseName + "_extracted";
+                int suffix = 2;
+                while (!usedNames.Add(folder))
+                    folder = $"{baseName}_{suffix++}_extracted";
+                jobs.Add(new ExtractionJob
+                {
+                    Title = Path.GetFileName(file),
+                    InputPath = file,
+                    OutputDirectory = Path.Combine(outRoot, folder),
+                    Kind = ExtractionJobKind.ManualPkg,
+                    OnlyImages = onlyImages
+                });
+            }
+        }
+
+        foreach (var job in jobs) _jobs.Add(job);
+        UpdateQueueUi();
+        SetPkgStatus("Pkg.Status.Queued");
+        AppendPkgLog(F("Pkg.Log.QueuedFormat", jobs.Count));
+        SwitchPage("queue");
+        if (_queueRunning)
+        {
+            ShowToast(F("Queue.Toast.Added", jobs.Count), false);
+            return;
+        }
+        await StartQueueIfNeededAsync();
     }
 
-    private void FlushPkgLog()
+    private void SetPkgStatus(string key, params object?[] args)
     {
-        if (TxtPkgLog == null) return;
-        var sb = new StringBuilder();
-        while (_pkgLogQueue.TryDequeue(out var line))
-            sb.AppendLine(line);
-        if (sb.Length == 0) return;
+        _pkgStatusKey = key;
+        _pkgStatusArgs = args ?? Array.Empty<object?>();
+        UpdatePkgStatusUi();
+    }
 
-        TxtPkgLog.AppendText(sb.ToString());
-        if (TxtPkgLog.Text.Length > 50000)
-        {
-            TxtPkgLog.Text = TxtPkgLog.Text[^30000..];
-        }
-        TxtPkgLog.ScrollToEnd();
+    private void UpdatePkgStatusUi()
+    {
+        if (TxtPkgStatus == null) return;
+        TxtPkgStatus.Text = _pkgStatusArgs.Length > 0
+            ? F(_pkgStatusKey, _pkgStatusArgs)
+            : T(_pkgStatusKey);
     }
 
     private void AppendPkgLog(string line)
     {
         if (TxtPkgLog == null) return;
+        if (TxtPkgLog.Text == T("Pkg.Log.Placeholder"))
+            TxtPkgLog.Text = "";
         TxtPkgLog.AppendText((TxtPkgLog.Text.Length > 0 ? "\n" : "") + line);
+        if (TxtPkgLog.Text.Length > 50000)
+            TxtPkgLog.Text = TxtPkgLog.Text[^30000..];
         TxtPkgLog.ScrollToEnd();
     }
 
@@ -1279,7 +1991,7 @@ public partial class MainWindow : Window
             : (_scan?.WallpaperEnginePath ?? Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles));
         var dlg = new OpenFolderDialog
         {
-            Title = "选择 Wallpaper Engine / 创意工坊 / Steam 库目录",
+            Title = T("Settings.Custom.Title"),
             InitialDirectory = Directory.Exists(initial) ? initial : Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory)
         };
         if (dlg.ShowDialog(this) == true)
@@ -1291,13 +2003,13 @@ public partial class MainWindow : Window
 
     private async void ApplyCustom_Click(object sender, RoutedEventArgs e)
     {
-        if (_busy) return;
+        if (_busy || _queueRunning) return;
         _settings.CustomWallpaperPath = TxtCustomPath.Text.Trim();
         _settings.Save();
         await ScanLibraryAsync();
         ShowToast(string.IsNullOrWhiteSpace(_settings.CustomWallpaperPath)
-            ? "已清空手动目录并重新自动检测"
-            : "已应用手动指定目录并重新扫描", false);
+            ? T("Toast.CustomCleared")
+            : T("Toast.CustomApplied"), false);
     }
 
     private void ChkOnlyImages_Changed(object sender, RoutedEventArgs e)
@@ -1328,21 +2040,30 @@ public partial class MainWindow : Window
         }
     }
 
+    private static string FormatUpdateResult(UpdateCheckResult result) => result.Status switch
+    {
+        UpdateStatus.UpdateAvailable => F("Update.Status.Available", result.LatestVersion ?? "", AppInfo.Version),
+        UpdateStatus.UpToDate => F("Update.Status.UpToDate", AppInfo.Version),
+        UpdateStatus.NoRelease => T("Update.Status.NoRelease"),
+        _ => T("Settings.Compare.Status.Failed")
+    };
+
     private async void CheckUpdate_Click(object sender, RoutedEventArgs e)
     {
         if (_checkingUpdate) return;
         _checkingUpdate = true;
         BtnCheckUpdate.IsEnabled = false;
-        BtnCheckUpdate.Content = "检查中…";
+        BtnCheckUpdate.Content = T("Settings.Update.Checking");
         TxtUpdateStatus.SetResourceReference(TextBlock.ForegroundProperty, "InkSoft");
-        TxtUpdateStatus.Text = "正在通过 GitHub 官方接口检查更新…";
+        TxtUpdateStatus.Text = T("Settings.Update.CheckingStatus");
 
         UpdateCheckResult? result = null;
         try
         {
             result = await GitHubUpdateService.CheckAsync();
+            _lastUpdateResult = result;
             _lastReleaseUrl = GitHubUpdateService.IsAllowedGitHubUrl(result.ReleaseUrl) ? result.ReleaseUrl : null;
-            TxtUpdateStatus.Text = result.Message;
+            TxtUpdateStatus.Text = FormatUpdateResult(result);
             string brushKey = result.Status switch
             {
                 UpdateStatus.UpdateAvailable => "SuccessTextBrush",
@@ -1356,7 +2077,7 @@ public partial class MainWindow : Window
         {
             _checkingUpdate = false;
             BtnCheckUpdate.IsEnabled = true;
-            BtnCheckUpdate.Content = "检查更新";
+            BtnCheckUpdate.Content = T("Settings.Update.Check");
         }
 
         if (result != null && IsLoaded)
@@ -1373,7 +2094,7 @@ public partial class MainWindow : Window
             : AppInfo.GitHubReleasesPage;
         if (!GitHubUpdateService.IsAllowedGitHubUrl(url))
         {
-            ShowToast("发布页地址无效，已取消打开", false);
+            ShowToast(T("Toast.LinkInvalid"), false);
             return;
         }
         try
@@ -1382,7 +2103,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            ShowToast("无法打开浏览器：" + ex.Message, false);
+            ShowToast(F("Toast.BrowserFailed", ex.Message), false);
         }
     }
 
@@ -1398,8 +2119,8 @@ public partial class MainWindow : Window
         {
             if (mode == BusyMode.Scan)
             {
-                TxtBusyTitle.Text = "正在扫描壁纸库…";
-                TxtBusySub.Text = "自动识别 Steam 库与 Wallpaper Engine 创意工坊";
+                TxtBusyTitle.Text = T("Busy.Scan.Title");
+                TxtBusySub.Text = T("Busy.Scan.Sub");
                 ScanTrack.Visibility = Visibility.Visible;
                 ExtractProgress.Visibility = Visibility.Collapsed;
                 TxtBusyLog.Visibility = Visibility.Collapsed;

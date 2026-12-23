@@ -104,15 +104,25 @@ public static class RepkgRunner
         string outputDirectory,
         bool onlyImages,
         Action<string>? onLog = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        Action<double>? onProgress = null)
     {
+        double lastReported = -1;
+        void Report(double value)
+        {
+            value = Math.Clamp(value, 0, 100);
+            if (value <= lastReported + 0.5 && value < 100) return;
+            lastReported = value;
+            try { onProgress?.Invoke(value); } catch { }
+        }
+
         if (!File.Exists(repkgExe))
         {
             return new RepkgResult
             {
                 Success = false,
                 OutputDirectory = outputDirectory,
-                Message = "未找到核心引擎 RePKG.exe，请确认它和本程序放在同一目录下。"
+                Message = LocalizationService.T("Repkg.EngineMissing")
             };
         }
         if (!File.Exists(pkgPath))
@@ -121,16 +131,17 @@ public static class RepkgRunner
             {
                 Success = false,
                 OutputDirectory = outputDirectory,
-                Message = "找不到要提取的 PKG 文件：" + pkgPath
+                Message = LocalizationService.F("Repkg.PkgMissing", pkgPath)
             };
         }
+        Report(3);
         if (!await ThirdPartyGuard.VerifyHashAsync(repkgExe))
         {
             return new RepkgResult
             {
                 Success = false,
                 OutputDirectory = outputDirectory,
-                Message = "RePKG.exe 的 SHA-256 校验未通过，已拒绝执行。请点击“检测引擎与组件”重新检测或重试下载组件。"
+                Message = LocalizationService.T("Repkg.HashRejected")
             };
         }
 
@@ -141,19 +152,21 @@ public static class RepkgRunner
             // .mpkg 先复制为临时 .pkg 再交给 RePKG（不修改用户原文件）
             if (Path.GetExtension(pkgPath).Equals(".mpkg", StringComparison.OrdinalIgnoreCase))
             {
+                Report(4);
                 var tempDir = Path.Combine(Path.GetTempPath(), "NekoPKG");
                 Directory.CreateDirectory(tempDir);
                 tempFile = Path.Combine(tempDir, Guid.NewGuid().ToString("N") + ".pkg");
                 File.Copy(pkgPath, tempFile, overwrite: true);
                 inputPath = tempFile;
-                onLog?.Invoke("检测到 .mpkg，已创建临时副本用于解包…");
+                onLog?.Invoke(LocalizationService.T("Repkg.MpkgTemp"));
             }
 
             Directory.CreateDirectory(outputDirectory);
             var existingFiles = SnapshotExistingFiles(outputDirectory);
             if (onlyImages && existingFiles == null)
-                onLog?.Invoke("无法建立输出目录快照，本次将跳过自动清理以保护原有文件。");
-            onLog?.Invoke($"开始提取：{Path.GetFileName(pkgPath)}");
+                onLog?.Invoke(LocalizationService.T("Repkg.SnapshotFail"));
+            onLog?.Invoke(LocalizationService.F("Repkg.Start", Path.GetFileName(pkgPath)));
+            Report(6);
 
             var psi = new ProcessStartInfo
             {
@@ -176,12 +189,18 @@ public static class RepkgRunner
 
             var errors = new List<string>();
             var errorGate = new object();
+            int readingLines = 0;
 
             using var proc = new Process { StartInfo = psi };
             proc.OutputDataReceived += (_, e) =>
             {
-                if (!string.IsNullOrEmpty(e.Data))
-                    onLog?.Invoke(e.Data);
+                if (string.IsNullOrEmpty(e.Data)) return;
+                if (e.Data.StartsWith("* Reading:", StringComparison.OrdinalIgnoreCase))
+                {
+                    int count = Interlocked.Increment(ref readingLines);
+                    Report(Math.Min(82, 8 + count * 1.4));
+                }
+                onLog?.Invoke(e.Data);
             };
             proc.ErrorDataReceived += (_, e) =>
             {
@@ -199,9 +218,10 @@ public static class RepkgRunner
                 {
                     Success = false,
                     OutputDirectory = outputDirectory,
-                    Message = "无法启动 RePKG.exe 进程。"
+                    Message = LocalizationService.T("Repkg.StartProcessFail")
                 };
             }
+            Report(8);
             proc.BeginOutputReadLine();
             proc.BeginErrorReadLine();
 
@@ -227,15 +247,15 @@ public static class RepkgRunner
                     Success = false,
                     Canceled = true,
                     OutputDirectory = outputDirectory,
-                    Message = "提取已取消。"
+                    Message = LocalizationService.T("Repkg.Canceled")
                 };
             }
 
             int exitCode = proc.ExitCode;
             if (exitCode != 0)
             {
-                var msg = errors.Count > 0 ? errors[^1] : $"RePKG 退出码 {exitCode}";
-                onLog?.Invoke("提取失败：" + msg);
+                var msg = errors.Count > 0 ? errors[^1] : LocalizationService.F("Repkg.ExitCode", exitCode);
+                onLog?.Invoke(LocalizationService.F("Repkg.LogFailed", msg));
                 return new RepkgResult
                 {
                     Success = false,
@@ -246,14 +266,20 @@ public static class RepkgRunner
                 };
             }
 
+            Report(88);
             int removed = 0;
             if (onlyImages && existingFiles != null)
             {
                 removed = CleanupNonImages(outputDirectory, existingFiles, onLog);
             }
+            Report(95);
 
             int imageCount = CountImages(outputDirectory, existingFiles);
-            onLog?.Invoke($"完成：生成 {imageCount} 张图片" + (onlyImages && removed > 0 ? $"，已清理 {removed} 个中间文件" : ""));
+            string cleanedSuffix = onlyImages && removed > 0
+                ? LocalizationService.F("Repkg.DoneCleaned", removed)
+                : "";
+            onLog?.Invoke(LocalizationService.F("Repkg.DoneImages", imageCount, cleanedSuffix));
+            Report(100);
 
             return new RepkgResult
             {
@@ -263,13 +289,13 @@ public static class RepkgRunner
                 RemovedCount = removed,
                 OutputDirectory = outputDirectory,
                 Message = imageCount > 0
-                    ? $"解包成功，共得到 {imageCount} 张图片。"
-                    : "解包完成，但没有找到可转换的贴图（可能该 PKG 内不含图片）。"
+                    ? LocalizationService.F("Repkg.SuccessWithImages", imageCount)
+                    : LocalizationService.T("Repkg.SuccessNoImages")
             };
         }
         catch (Exception ex)
         {
-            onLog?.Invoke("异常：" + ex.Message);
+            onLog?.Invoke(LocalizationService.F("Repkg.Exception", ex.Message));
             return new RepkgResult
             {
                 Success = false,
@@ -328,7 +354,7 @@ public static class RepkgRunner
                 catch { }
             }
             if (removed > 0)
-                onLog?.Invoke($"仅保留图片：已清理 {removed} 个本次新生成的 .tex / .json 等中间文件");
+                onLog?.Invoke(LocalizationService.F("Repkg.Cleanup", removed));
         }
         catch { }
         return removed;

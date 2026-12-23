@@ -47,8 +47,8 @@ public static class WorkshopScanner
 
         foreach (var root in workshopPaths)
         {
-            logs.Add($"扫描创意工坊：{root}");
-            ScanRoot(root, "创意工坊", "ws", items, seen, logs);
+            logs.Add(LocalizationService.F("Scan.WorkshopScan", root));
+            ScanRoot(root, "workshop", "ws", items, seen, logs);
         }
 
         if (!string.IsNullOrWhiteSpace(wallpaperEnginePath))
@@ -56,8 +56,8 @@ public static class WorkshopScanner
             var myProjects = Path.Combine(wallpaperEnginePath, "projects", "myprojects");
             if (Directory.Exists(myProjects))
             {
-                logs.Add($"扫描本地壁纸工程：{myProjects}");
-                ScanRoot(myProjects, "本地", "local", items, seen, logs);
+                logs.Add(LocalizationService.F("Scan.LocalProjects", myProjects));
+                ScanRoot(myProjects, "local", "local", items, seen, logs);
             }
         }
 
@@ -67,7 +67,7 @@ public static class WorkshopScanner
             .ThenBy(i => i.Title, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
 
-        logs.Add($"读取完成：共 {ordered.Count} 张（场景 {ordered.Count(i => i.Type == "scene")} 张）");
+        logs.Add(LocalizationService.F("Scan.ReadComplete", ordered.Count, ordered.Count(i => i.Type == "scene")));
         return ordered;
     }
 
@@ -83,7 +83,7 @@ public static class WorkshopScanner
 
     private static void ScanRoot(
         string root,
-        string source,
+        string sourceKey,
         string keyPrefix,
         List<Models.WallpaperItem> items,
         HashSet<string> seen,
@@ -97,7 +97,7 @@ public static class WorkshopScanner
         }
         catch (Exception ex)
         {
-            logs.Add($"无法读取目录 {root}：{ex.Message}");
+            logs.Add(LocalizationService.F("Scan.DirReadFail", root, ex.Message));
             return;
         }
 
@@ -109,17 +109,17 @@ public static class WorkshopScanner
 
             try
             {
-                var item = BuildItem(dir, id, source);
+                var item = BuildItem(dir, id, sourceKey);
                 if (item != null) items.Add(item);
             }
             catch (Exception ex)
             {
-                logs.Add($"跳过 {id}：{ex.Message}");
+                logs.Add(LocalizationService.F("Scan.SkipItem", id, ex.Message));
             }
         }
     }
 
-    private static Models.WallpaperItem? BuildItem(string dir, string id, string source)
+    private static Models.WallpaperItem? BuildItem(string dir, string id, string sourceKey)
     {
         string projectPath = Path.Combine(dir, "project.json");
         JsonDocument? doc = null;
@@ -190,7 +190,7 @@ public static class WorkshopScanner
                 Title = string.IsNullOrWhiteSpace(title) ? id : title.Trim(),
                 Type = type,
                 FolderPath = dir,
-                Source = source,
+                SourceKey = sourceKey,
                 PkgPath = pkgPath,
                 TargetFile = targetFile,
                 PreviewPath = preview == FallbackPreview.Value ? null : previewPath,

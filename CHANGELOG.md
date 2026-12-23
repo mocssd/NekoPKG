@@ -2,6 +2,16 @@
 
 ## 未发布
 
+### 批处理队列、启动动画、失败诊断与英文界面
+- 新增「提取队列」页与批处理队列：提取单张、全部场景或手动多选 PKG/MPKG 时自动入队并按顺序执行，显示逐项进度与总体进度条；支持取消当前任务、重试失败项、清理已完成/已取消项，并支持 `ExtractJob` 状态实时刷新与侧边栏待处理徽标。
+- 新增启动动画与设置开关：默认开启猫娘主题开场动画与进度条，播放期间点击或按 Esc / 空格 / 回车可跳过；在「设置与诊断」中可随时关闭，关闭后下次启动直接进入主界面。
+- 新增提取失败提示弹窗 `ExtractionFailedDialog`：展示失败项、输入/输出路径与错误原因，支持重试失败项（队列来源）与导出诊断包（导入或队列失败均可）。
+- 新增本地诊断包服务 `DiagnosticPackageService`：由用户主动导出 ZIP，包含 `README.txt`、`report.txt`、`settings.json`、`scan.log`、`queue.txt`、`extraction.log`；全程本地生成、不上传，不包含壁纸或 PKG 文件本体。
+- 新增界面本地化框架 `LocalizationService` 与 `Localization/zh-CN.json`、`en-US.json`：设置页可即时切换简体中文 / English，主界面、四个既有弹窗、提取失败弹窗、组件/更新提示、错误信息、检测与提取日志均随语言切换；英文 EULA 注明中文版本为准。
+- 手动 PKG/MPKG 提取支持一次选择或拖入多个文件，多文件按文件名输出到各自子目录（重名自动追加后缀）；输入框、状态与日志同步适配。
+- 本地化服务层日志（`RepkgRunner`、`ThirdPartyGuard`、`GitHubUpdateService`、`RepkgDownloader`、`RepkgTrustStore`、`SteamDetector`、`WorkshopScanner`）并补充英文条款与提示文案。
+- 新增设置字段 `Language` 与 `EnableStartupAnimation`（默认 `zh-CN`、开启）；诊断包仅保存到用户选择的本机位置；同步更新 README、CHANGELOG 与 `legal/PRIVACY.md`。
+
 ### 文档与仓库结构
 - `README.md` 改为中英文双语，精简为功能、使用、隐私、许可、构建与仓库说明；移除内部安全实现细节与素材底层元数据描述。
 - 法律与声明文档统一放入 `legal/`（`DISCLAIMER.md`、`PRIVACY.md`、`THIRD_PARTY_NOTICES.md`、`NOTICE.md`），根目录保留 `LICENSE`、`CHANGELOG.md`、`SHA256SUMS`；新增 `.github/SECURITY.md`。
