@@ -2,7 +2,7 @@
   "App.BrandSubtitle": "猫娘壁纸工坊",
   "App.Copyright": "© 2026 mocssd · 非商业许可",
   "App.UnhandledException": "NekoPKG 遇到一个未处理的错误：\n{0}\n\n程序会尽量继续运行。若问题反复出现，请到「设置与诊断」导出诊断包。",
-  "App.VersionTooltip": "NekoPKG v1.2.0 · CC BY-NC 4.0 · https://github.com/mocssd/NekoPKG",
+  "App.VersionTooltip": "NekoPKG v1.3.0 · CC BY-NC 4.0 · https://github.com/mocssd/NekoPKG",
   "App.WindowTitle": "NekoPKG 猫娘壁纸工坊",
   "Busy.CancelExtract": "取消提取",
   "Busy.Canceling": "正在取消…",

@@ -6,7 +6,7 @@
 
 NekoPKG 是一个 Windows 桌面工具，用于扫描 Wallpaper Engine 创意工坊壁纸，并通过第三方 `RePKG.exe` 提取壁纸资源。界面与检测逻辑均为原创实现，核心解包功能由 NotScuffed 的 MIT 开源组件提供。
 
-当前版本：**v1.2.0**
+当前版本：**v1.3.0**
 
 ### 主要功能
 
@@ -28,7 +28,7 @@ NekoPKG 是一个 Windows 桌面工具，用于扫描 Wallpaper Engine 创意工
 ### 使用前准备
 
 1. 安装 Steam 与 Wallpaper Engine，并订阅需要的创意工坊壁纸。
-2. 从 [Releases](https://github.com/mocssd/NekoPKG/releases) 下载最新版本：推荐完整压缩包 `NekoPKG-v1.2.0-win-x64.zip`（内含 `NekoPKG.exe`、`RePKG.exe` 与文档）；也可只下载 `NekoPKG.exe`，缺少组件时按提示获取。
+2. 从 [Releases](https://github.com/mocssd/NekoPKG/releases) 下载最新版本：推荐完整压缩包 `NekoPKG-v1.3.0-win-x64.zip`（内含 `NekoPKG.exe`、`RePKG.exe` 与文档）；也可只下载 `NekoPKG.exe`，缺少组件时按提示获取。
 3. 解压到你有写入权限的目录并运行 `NekoPKG.exe`。`RePKG.exe` 需要与 `NekoPKG.exe` 位于同一目录。
 
 ### 使用说明
@@ -120,7 +120,7 @@ NekoPKG/
 
 NekoPKG is a Windows desktop utility for scanning Wallpaper Engine Workshop wallpapers and extracting their assets through the third-party `RePKG.exe`. The GUI, detection logic and wrapper are original implementations; the core unpacking engine is provided by NotScuffed under the MIT License.
 
-Current version: **v1.2.0**
+Current version: **v1.3.0**
 
 ### Features
 
@@ -142,7 +142,7 @@ Current version: **v1.2.0**
 ### Before You Start
 
 1. Install Steam and Wallpaper Engine and subscribe to the Workshop wallpapers you want to process.
-2. Download the latest build from [Releases](https://github.com/mocssd/NekoPKG/releases). The recommended full package is `NekoPKG-v1.2.0-win-x64.zip` (includes `NekoPKG.exe`, `RePKG.exe` and documentation). You may also download `NekoPKG.exe` alone and let the app obtain the missing component when prompted.
+2. Download the latest build from [Releases](https://github.com/mocssd/NekoPKG/releases). The recommended full package is `NekoPKG-v1.3.0-win-x64.zip` (includes `NekoPKG.exe`, `RePKG.exe` and documentation). You may also download `NekoPKG.exe` alone and let the app obtain the missing component when prompted.
 3. Extract the files to a folder where you have write permission and run `NekoPKG.exe`. `RePKG.exe` must be in the same folder as `NekoPKG.exe`.
 
 ### Usage
@@ -198,7 +198,9 @@ NekoPKG/
 │  ├─ App.xaml / App.xaml.cs       Entry point and first-run license gate
 │  ├─ MainWindow.xaml(.cs)         Main window
 │  ├─ app.manifest
-│  ├─ Views/                       License, update, component prompt, download and extraction failure dialogs
+│  ├─ Views/                       License, update, component prompt, download, internal message, batch completion and extraction result dialogs
+│  │  ├─ AppMessageDialog.xaml(.cs)
+│  │  ├─ BatchCompletedDialog.xaml(.cs)
 │  │  ├─ ComponentDownloadDialog.xaml(.cs)
 │  │  ├─ EulaDialog.xaml(.cs)
 │  │  ├─ ExtractionFailedDialog.xaml(.cs)

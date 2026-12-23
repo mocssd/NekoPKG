@@ -6,7 +6,7 @@ public static class AppInfo
 {
     public const string Author = "mocssd";
     public const string ProductName = "NekoPKG 猫娘壁纸工坊";
-    public const string Version = "1.2.0";
+    public const string Version = "1.3.0";
 
     // 仓库地址占位：确认上传时只需修改这里与 README 中的链接。
     public const string GitHubOwner = "mocssd";
