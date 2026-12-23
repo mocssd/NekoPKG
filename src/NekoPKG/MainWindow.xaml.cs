@@ -23,6 +23,7 @@ public partial class MainWindow : Window
     private enum BusyMode { None, Scan, Extract }
 
     private readonly ObservableCollection<WallpaperItem> _items = new();
+    private readonly ObservableCollection<WallpaperItem> _videos = new();
     private readonly ObservableCollection<ExtractionJob> _jobs = new();
     private readonly ICollectionView _view;
     private readonly AppSettings _settings;
@@ -30,7 +31,7 @@ public partial class MainWindow : Window
     private ScanResult? _scan;
     private ThirdPartyCheckResult? _lastEngineCheck;
     private UpdateCheckResult? _lastUpdateResult;
-    private string _typeFilter = "all";
+    private string _typeFilter = "scene";
     private string _currentPageTag = "library";
     private bool _busy;
     private bool _initialized;
@@ -59,6 +60,9 @@ public partial class MainWindow : Window
     private DispatcherTimer? _queuePulseTimer;
     private CancellationTokenSource? _extractCts;
     private CancellationTokenSource? _jobCts;
+    private CancellationTokenSource? _videoCopyCts;
+    private bool _videoCopying;
+    private string _lastVideoExportDirectory = "";
 
     private bool _queueRunning;
     private bool _queueStarting;
@@ -93,6 +97,7 @@ public partial class MainWindow : Window
         _view.Filter = FilterWallpaper;
         WallpaperList.ItemsSource = _view;
         QueueList.ItemsSource = _jobs;
+        VideoList.ItemsSource = _videos;
 
         // 启动动画覆盖层：开关默认开启；关闭时启动直接进入主界面
         if (StartupOverlay != null)
@@ -174,6 +179,7 @@ public partial class MainWindow : Window
         UpdateSelectionUi();
         UpdateQueueUi();
         UpdatePkgStatusUi();
+        UpdateVideoLibraryUi();
     }
 
     private void OnLanguageChanged()
@@ -208,11 +214,13 @@ public partial class MainWindow : Window
         UpdateCountsAndStats();
         UpdateDiagnostics();
         if (_scan != null) UpdateSideStatus();
+        foreach (var item in _items) item.RefreshLocalization();
         UpdateSelectionUi();
         ApplyFilter();
         foreach (var job in _jobs) job.RefreshLocalization();
         UpdateQueueUi();
         UpdatePkgStatusUi();
+        UpdateVideoLibraryUi();
 
         if (_checkingUpdate)
         {
@@ -402,6 +410,7 @@ public partial class MainWindow : Window
             _startupSkipTcs?.TrySetResult(true);
             _extractCts?.Cancel();
             _jobCts?.Cancel();
+            _videoCopyCts?.Cancel();
             _toastTimer?.Stop();
             _busyLogTimer?.Stop();
             _themeTimer?.Stop();
@@ -443,10 +452,11 @@ public partial class MainWindow : Window
     private void SwitchPage(string tag)
     {
         if (LibraryPage == null) return;
-        if (tag is not ("library" or "pkg" or "queue" or "settings")) tag = "library";
+        if (tag is not ("library" or "video" or "pkg" or "queue" or "settings")) tag = "library";
         _currentPageTag = tag;
 
         LibraryPage.Visibility = tag == "library" ? Visibility.Visible : Visibility.Collapsed;
+        VideoPage.Visibility = tag == "video" ? Visibility.Visible : Visibility.Collapsed;
         PkgPage.Visibility = tag == "pkg" ? Visibility.Visible : Visibility.Collapsed;
         QueuePage.Visibility = tag == "queue" ? Visibility.Visible : Visibility.Collapsed;
         SettingsPage.Visibility = tag == "settings" ? Visibility.Visible : Visibility.Collapsed;
@@ -455,6 +465,7 @@ public partial class MainWindow : Window
         try
         {
             NavLibrary.IsChecked = tag == "library";
+            NavVideo.IsChecked = tag == "video";
             NavPkg.IsChecked = tag == "pkg";
             NavQueue.IsChecked = tag == "queue";
             NavSettings.IsChecked = tag == "settings";
@@ -468,6 +479,7 @@ public partial class MainWindow : Window
 
         UIElement page = tag switch
         {
+            "video" => VideoPage,
             "pkg" => PkgPage,
             "queue" => QueuePage,
             "settings" => SettingsPage,
@@ -475,6 +487,7 @@ public partial class MainWindow : Window
         };
         AnimatePageIn(page);
         if (tag == "queue") UpdateQueueUi();
+        if (tag == "video") UpdateVideoLibraryUi();
     }
 
     private void UpdateBreadcrumb()
@@ -482,6 +495,7 @@ public partial class MainWindow : Window
         if (TxtBreadcrumb == null) return;
         TxtBreadcrumb.Text = _currentPageTag switch
         {
+            "video" => T("Nav.Breadcrumb.Video"),
             "pkg" => T("Nav.Breadcrumb.Pkg"),
             "queue" => T("Nav.Breadcrumb.Queue"),
             "settings" => T("Nav.Breadcrumb.Settings"),
@@ -504,7 +518,7 @@ public partial class MainWindow : Window
 
     private async void Rescan_Click(object sender, RoutedEventArgs e)
     {
-        if (_busy || _queueRunning) return;
+        if (_busy || _queueRunning || _videoCopying) return;
         await ScanLibraryAsync();
         if (!_busy && _scan != null)
             ShowToast(F("Toast.ScanDone", _scan.Wallpapers.Count, _scan.SceneCount), false);
@@ -531,6 +545,13 @@ public partial class MainWindow : Window
             foreach (var item in scan.Wallpapers)
                 _items.Add(item);
 
+            _videos.Clear();
+            foreach (var item in scan.Wallpapers)
+            {
+                if (item.Type == "video" && !string.IsNullOrWhiteSpace(item.TargetFile) && File.Exists(item.TargetFile))
+                    _videos.Add(item);
+            }
+
             UpdateCountsAndStats();
             UpdateDiagnostics();
             UpdateSideStatus();
@@ -552,6 +573,7 @@ public partial class MainWindow : Window
             SetBusy(false);
             ApplyFilter();
             UpdateActionButtonsEnabled();
+            UpdateVideoLibraryUi();
         }
     }
 
@@ -1014,7 +1036,7 @@ public partial class MainWindow : Window
         if (BtnExtractAll == null) return;
         bool hasExtractable = _items.Any(i => i.CanExtract);
         BtnExtractAll.IsEnabled = !_busy && hasExtractable;
-        BtnSideRescan.IsEnabled = !_busy && !_queueRunning;
+        BtnSideRescan.IsEnabled = !_busy && !_queueRunning && !_videoCopying;
         BtnEmptyRescan.IsEnabled = !_busy && !_queueRunning;
         BtnPkgExtract.IsEnabled = !_busy;
         BtnPkgOpenOut.IsEnabled = !_busy;
@@ -1057,6 +1079,8 @@ public partial class MainWindow : Window
             BtnExtract.ToolTip = null;
             BtnImport.ToolTip = null;
         }
+
+        UpdateVideoButtonsEnabled();
     }
 
     private string GetItemOutputPath(WallpaperItem item)
@@ -1094,6 +1118,202 @@ public partial class MainWindow : Window
             if (GetSelectedItems().Count > 0) UpdateSelectionUi();
             ShowToast(T("Toast.OutputUpdated"), false);
         }
+    }
+
+    // ===================== 视频库 =====================
+
+    private void UpdateVideoLibraryUi()
+    {
+        if (TxtVideoCount == null) return;
+        TxtVideoCount.Text = F("Video.CountFormat", _videos.Count);
+        VideoEmptyState.Visibility = _videos.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        UpdateVideoButtonsEnabled();
+    }
+
+    private void UpdateVideoButtonsEnabled()
+    {
+        if (BtnVideoRescan == null) return;
+        bool canRescan = !_busy && !_queueRunning && !_videoCopying;
+        BtnVideoRescan.IsEnabled = canRescan;
+        BtnVideoEmptyRescan.IsEnabled = canRescan;
+        if (BtnSideRescan != null) BtnSideRescan.IsEnabled = canRescan;
+        if (VideoList != null) VideoList.IsEnabled = !_busy && !_videoCopying;
+    }
+
+    private string GetDefaultVideoExportDirectory()
+    {
+        if (!string.IsNullOrWhiteSpace(_lastVideoExportDirectory) && Directory.Exists(_lastVideoExportDirectory))
+            return _lastVideoExportDirectory;
+        string videos = Environment.GetFolderPath(Environment.SpecialFolder.MyVideos);
+        if (!string.IsNullOrWhiteSpace(videos) && Directory.Exists(videos)) return videos;
+        string desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+        if (!string.IsNullOrWhiteSpace(desktop) && Directory.Exists(desktop)) return desktop;
+        return _settings.OutputDirectory;
+    }
+
+    private async void ExtractVideo_Click(object sender, RoutedEventArgs e)
+    {
+        if (_busy || _videoCopying) return;
+        if (sender is not FrameworkElement fe || fe.Tag is not WallpaperItem item) return;
+        string source = item.TargetFile ?? "";
+        if (string.IsNullOrWhiteSpace(source) || !File.Exists(source))
+        {
+            ShowToast(T("Video.Toast.NotFound"), false);
+            return;
+        }
+
+        string ext = Path.GetExtension(source);
+        string extLabel = string.IsNullOrWhiteSpace(ext) ? "Video" : ext.TrimStart('.').ToUpperInvariant();
+        var dlg = new SaveFileDialog
+        {
+            Title = T("Video.SaveDialog.Title"),
+            FileName = Path.GetFileName(source),
+            InitialDirectory = GetDefaultVideoExportDirectory(),
+            DefaultExt = ext,
+            AddExtension = !string.IsNullOrWhiteSpace(ext),
+            OverwritePrompt = true,
+            Filter = string.IsNullOrWhiteSpace(ext)
+                ? $"{T("Video.Filter.All")}|*.*"
+                : $"{extLabel} ({ext})|*{ext}|{T("Video.Filter.All")}|*.*"
+        };
+        if (dlg.ShowDialog(this) != true || string.IsNullOrWhiteSpace(dlg.FileName)) return;
+
+        string destination = dlg.FileName;
+        string sourceFull;
+        string destinationFull;
+        try
+        {
+            sourceFull = Path.GetFullPath(source);
+            destinationFull = Path.GetFullPath(destination);
+        }
+        catch (Exception ex)
+        {
+            ShowToast(F("Video.Toast.Failed", Shorten(ex.Message, 90)), false);
+            return;
+        }
+        if (string.Equals(sourceFull, destinationFull, StringComparison.OrdinalIgnoreCase))
+        {
+            ShowToast(T("Video.Toast.SamePath"), false);
+            return;
+        }
+
+        string? destDir = Path.GetDirectoryName(destinationFull);
+        if (string.IsNullOrWhiteSpace(destDir))
+        {
+            ShowToast(T("Video.Toast.InvalidPath"), false);
+            return;
+        }
+
+        try
+        {
+            if (!Directory.Exists(destDir)) Directory.CreateDirectory(destDir);
+        }
+        catch (Exception ex)
+        {
+            ShowToast(F("Video.Toast.Failed", Shorten(ex.Message, 90)), false);
+            return;
+        }
+
+        await CopyVideoFileAsync(item, sourceFull, destinationFull, destDir);
+    }
+
+    private async Task CopyVideoFileAsync(WallpaperItem item, string source, string destination, string destDir)
+    {
+        string tempPath = Path.Combine(destDir, $".{Path.GetFileName(destination)}.{Guid.NewGuid():N}.part");
+        var cts = new CancellationTokenSource();
+        _videoCopyCts = cts;
+        _videoCopying = true;
+        bool moved = false;
+        try
+        {
+            TxtVideoCopyFile.Text = item.Title;
+            TxtVideoCopyFile.ToolTip = destination;
+            VideoCopyProgress.Value = 0;
+            TxtVideoCopyStatus.Text = T("Video.Copy.Preparing");
+            BtnVideoCopyCancel.IsEnabled = true;
+            VideoCopyPanel.Visibility = Visibility.Visible;
+            UpdateVideoButtonsEnabled();
+
+            await Task.Run(async () =>
+            {
+                const int bufferSize = 1024 * 1024;
+                var buffer = new byte[bufferSize];
+                long total = new FileInfo(source).Length;
+                long copied = 0;
+                long lastReport = 0;
+                var sw = Stopwatch.StartNew();
+
+                await using (var input = new FileStream(source, FileMode.Open, FileAccess.Read, FileShare.Read, bufferSize, FileOptions.Asynchronous | FileOptions.SequentialScan))
+                await using (var output = new FileStream(tempPath, FileMode.CreateNew, FileAccess.Write, FileShare.None, bufferSize, FileOptions.Asynchronous | FileOptions.SequentialScan))
+                {
+                    int read;
+                    while ((read = await input.ReadAsync(buffer.AsMemory(0, buffer.Length), cts.Token).ConfigureAwait(false)) > 0)
+                    {
+                        await output.WriteAsync(buffer.AsMemory(0, read), cts.Token).ConfigureAwait(false);
+                        copied += read;
+                        long now = sw.ElapsedMilliseconds;
+                        if (now - lastReport >= 120 || copied >= total)
+                        {
+                            lastReport = now;
+                            long snapshot = copied;
+                            Dispatcher.Invoke(() => UpdateVideoCopyProgress(snapshot, total));
+                        }
+                    }
+                    await output.FlushAsync(cts.Token).ConfigureAwait(false);
+                }
+
+                cts.Token.ThrowIfCancellationRequested();
+                File.Move(tempPath, destination, overwrite: true);
+            }, cts.Token);
+
+            moved = true;
+            _lastVideoExportDirectory = destDir;
+            ShowToast(F("Video.Toast.Extracted", destination), true, destDir);
+        }
+        catch (OperationCanceledException)
+        {
+            ShowToast(T("Video.Toast.Canceled"), false);
+        }
+        catch (Exception ex)
+        {
+            ShowToast(F("Video.Toast.Failed", Shorten(ex.Message, 90)), false);
+        }
+        finally
+        {
+            if (!moved) TryDeleteFile(tempPath);
+            VideoCopyPanel.Visibility = Visibility.Collapsed;
+            _videoCopying = false;
+            if (ReferenceEquals(_videoCopyCts, cts)) _videoCopyCts = null;
+            cts.Dispose();
+            UpdateVideoButtonsEnabled();
+        }
+    }
+
+    private void UpdateVideoCopyProgress(long copied, long total)
+    {
+        if (VideoCopyProgress == null || TxtVideoCopyStatus == null) return;
+        double percent = total > 0 ? Math.Clamp(copied * 100.0 / total, 0, 100) : 0;
+        VideoCopyProgress.Value = percent;
+        string copiedText = copied > 0 ? WallpaperItem.FormatSize(copied) : "0 B";
+        string totalText = total > 0 ? WallpaperItem.FormatSize(total) : "0 B";
+        TxtVideoCopyStatus.Text = F("Video.Copy.ProgressFormat", percent, copiedText, totalText);
+    }
+
+    private void VideoCopyCancel_Click(object sender, RoutedEventArgs e)
+    {
+        if (!_videoCopying || _videoCopyCts == null) return;
+        BtnVideoCopyCancel.IsEnabled = false;
+        TxtVideoCopyStatus.Text = T("Video.Copy.Canceling");
+        _videoCopyCts.Cancel();
+    }
+
+    private static void TryDeleteFile(string path)
+    {
+        try
+        {
+            if (File.Exists(path)) File.Delete(path);
+        }
+        catch { }
     }
 
     // ===================== 批处理队列 =====================
@@ -1641,6 +1861,7 @@ public partial class MainWindow : Window
         }
 
         UpdateQueueProgressUi();
+        UpdateVideoButtonsEnabled();
     }
 
     // ===================== 提取失败提示与诊断包 =====================

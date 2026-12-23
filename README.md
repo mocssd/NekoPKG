@@ -10,7 +10,8 @@ NekoPKG 是一个 Windows 桌面工具，用于扫描 Wallpaper Engine 创意工
 
 ### 主要功能
 
-- **壁纸库**：自动扫描 Steam / Wallpaper Engine 创意工坊订阅；支持全部 / 场景 / 视频 / 网页 / 其他分类、关键词搜索、点击卡片多选（再次点击取消）、打开源目录与导入壁纸编辑器。
+- **壁纸库**：自动扫描 Steam / Wallpaper Engine 创意工坊订阅；支持全部 / 场景 / 视频 / 网页 / 其他分类（默认显示「场景」）、关键词搜索、点击卡片多选（再次点击取消）、打开源目录与导入壁纸编辑器。
+- **视频库**：单独列出 Wallpaper Engine 视频类壁纸（如导演剪辑版电影、漫剧等），只展示标题、来源、大小与文件路径，不调用系统播放器。点击「提取视频」后自行选择保存位置和文件名，程序异步复制视频并显示进度、支持取消；复制先写入临时文件，取消或失败不会破坏目标位置已有文件。
 - **批处理队列**：在壁纸库连续点击卡片可多选；点击「加入队列」会把所选场景壁纸一次性加入同一队列但不自动开始，需到「提取队列」手动点击开始；点击「提取图片」会先弹出内部确认弹窗，确认后直接入队并开始提取。全部场景或手动 PKG 也可加入队列，按顺序执行并显示逐项进度与总体进度条；支持取消当前任务、重试失败项、清理已完成项，队列运行时仍可继续添加任务。队列全部成功后弹出完成窗口，显示成功项数、图片数、用时与输出目录，并可一键打开输出目录。
 - **统一的内部主题弹窗**：消息与确认提示统一使用应用内主题弹窗，适配浅色 / 深色主题与中英文界面；提取选中确认、全部提取确认、手动输出覆盖确认、多文件确认和未处理错误提示不再使用系统默认弹窗。
 - **提取失败提示与诊断包**：提取失败时弹出说明窗口，展示失败项、输入/输出路径与错误原因，可一键重试失败项或导出诊断包。诊断包 ZIP 全程在本机生成、不会自动上传，包含报告、设置、扫描日志、队列与提取日志，便于排查问题。
@@ -34,7 +35,7 @@ NekoPKG 是一个 Windows 桌面工具，用于扫描 Wallpaper Engine 创意工
 
 1. 首次启动时阅读并同意《使用许可与免责声明》，进入主界面。
 2. 程序自动检测 Steam、Wallpaper Engine 与创意工坊目录；如未找到，可在「设置与诊断」中手动指定安装目录、创意工坊目录或 Steam 库目录。
-3. 在壁纸库连续点击卡片可多选（再次点击取消）：点击「加入队列」仅将所选场景壁纸一次性加入队列，之后到「提取队列」手动点击开始；点击「提取图片」会弹出确认弹窗，确认后直接加入队列并开始提取。也可切换到「PKG 手动提取」处理本地 `.pkg` / `.mpkg` 文件（支持多选与拖入多个文件）；在「提取队列」页查看逐项与总体进度，可取消、重试失败项或清理记录。
+3. 在壁纸库连续点击卡片可多选（再次点击取消；默认筛选「场景」，仍可切到「视频」或「全部」）：点击「加入队列」仅将所选场景壁纸一次性加入队列，之后到「提取队列」手动点击开始；点击「提取图片」会弹出确认弹窗，确认后直接加入队列并开始提取。需要单独查看或复制视频类壁纸时切换到「视频库」，点击「提取视频」自行指定保存位置和文件名即可完成复制。也可切换到「PKG 手动提取」处理本地 `.pkg` / `.mpkg` 文件（支持多选与拖入多个文件）；在「提取队列」页查看逐项与总体进度，可取消、重试失败项或清理记录。
 4. 在「设置与诊断」中可更改默认输出目录、仅保留图片、主题模式、界面语言与启动动画开关，检查组件状态、查看检测日志并导出诊断包。
 5. 点击「检查更新」查看新版本；点击「检测引擎与组件」可重新校验本地组件并检查上游新版本。
 6. 如提取失败，可在失败提示窗口中重试失败项或导出诊断包；诊断包 ZIP 保存在你选择的本机位置，不会自动上传。
@@ -123,7 +124,8 @@ Current version: **v1.2.0**
 
 ### Features
 
-- **Wallpaper library**: scans Steam / Wallpaper Engine Workshop subscriptions, with category filters (All / Scene / Video / Web / Other), keyword search, open-source-folder and import-to-editor actions.
+- **Wallpaper library**: scans Steam / Wallpaper Engine Workshop subscriptions, with category filters (All / Scene / Video / Web / Other; defaults to Scene), keyword search, click-to-multi-select (click again to deselect), open-source-folder and import-to-editor actions.
+- **Video library**: separately lists Wallpaper Engine video wallpapers (such as director's cut movies or comic dramas) with title, source, size and file path, without launching any player. Click "Extract video" to choose your own destination and file name; the app copies the video asynchronously with progress and cancellation. Copying writes to a temporary file first, so canceling or failing never damages an existing file at the destination.
 - **Batch queue**: click cards in the library to select multiple wallpapers (click again to deselect). "Add to queue" puts all selected scene wallpapers into the same queue without starting it, so you can click Start manually on the Extraction Queue page; "Extract images" first opens an in-app confirmation dialog and then queues and starts extraction immediately. Extract-all scenes and manual PKG files also add to the sequential queue with per-item and overall progress bars. Cancel the current job, retry failed items and clear finished entries; new jobs can still be added while the queue runs. When every job succeeds, a completion dialog shows the completed count, image count, elapsed time and output folder, with a button to open the output folder directly.
 - **Consistent in-app dialogs**: message and confirmation prompts use themed in-app dialogs that match light/dark themes and the Chinese/English UI. Extract-selected confirmation, extract-all confirmation, manual output overwrite confirmation, multi-file confirmation and unhandled-error notices no longer use the default system message box.
 - **Extraction failure dialog and diagnostic bundle**: when extraction fails, a dialog lists the failed items, input/output paths and error reasons, and offers retry or diagnostic export. The ZIP bundle is generated locally and never uploaded automatically; it contains a report, settings, scan log, queue and extraction logs.
@@ -147,7 +149,7 @@ Current version: **v1.2.0**
 
 1. Read and accept the EULA/Disclaimer on first launch to enter the main window.
 2. The app automatically detects Steam, Wallpaper Engine and the Workshop directory. If detection fails, specify the Wallpaper Engine installation directory, Workshop directory or a Steam library directory manually in Settings.
-3. Click cards in the wallpaper library to select multiple wallpapers (click again to deselect): "Add to queue" only adds the selected scene wallpapers to one queue so you can start it manually on the Extraction Queue page, while "Extract images" opens a confirmation dialog and then queues and starts extraction immediately. You can also switch to Manual PKG Extraction for local `.pkg` / `.mpkg` files (multiple selection and multi-file drop are supported). The Extraction Queue page shows per-item and overall progress and lets you cancel, retry failed items or clear records.
+3. Click cards in the wallpaper library to select multiple wallpapers (click again to deselect; the default filter is Scene, and Video / All remain available): "Add to queue" only adds the selected scene wallpapers to one queue so you can start it manually on the Extraction Queue page, while "Extract images" opens a confirmation dialog and then queues and starts extraction immediately. To browse or copy video wallpapers separately, open Video Library and click "Extract video" to choose the destination and file name. You can also switch to Manual PKG Extraction for local `.pkg` / `.mpkg` files (multiple selection and multi-file drop are supported). The Extraction Queue page shows per-item and overall progress and lets you cancel, retry failed items or clear records.
 4. Settings lets you change the default output directory, Images Only mode, theme, UI language and the startup animation toggle, check component status, view the detection log and export a diagnostic bundle.
 5. Click "Check for updates" to check for a newer release. Click "Check engine and components" to re-verify the local component and check for an upstream component update.
 6. If extraction fails, retry the failed items or export a diagnostic bundle from the failure dialog. The ZIP bundle is saved to a local location you choose and is never uploaded automatically.

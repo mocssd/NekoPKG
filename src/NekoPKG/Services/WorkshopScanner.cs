@@ -150,21 +150,31 @@ public static class WorkshopScanner
 
             string? pkgPath = FindPkg(dir, fileProp);
             string type = (typeRaw ?? "").Trim().ToLowerInvariant();
-            if (string.IsNullOrEmpty(type))
-                type = pkgPath != null ? "scene" : "unknown";
+            string? videoPath = null;
 
-            // 有 .pkg 且类型是 scene 才可提取；其他类型即便带 pkg 也不主动提取
-            if (type == "scene" && pkgPath == null)
+            if (type == "video")
             {
-                // 没有 pkg 的场景（极少见），保留展示但不可提取
+                videoPath = FindVideoFile(dir, fileProp);
+            }
+            else if (string.IsNullOrEmpty(type))
+            {
+                if (pkgPath != null)
+                {
+                    type = "scene";
+                }
+                else
+                {
+                    videoPath = FindVideoFile(dir, fileProp);
+                    type = videoPath != null ? "video" : "unknown";
+                }
             }
 
-            // 既没有 project.json 也没有 pkg 的目录不展示
-            if (doc == null && pkgPath == null)
+            // 场景没有 pkg、视频暂时没有目标文件时保留展示；三者都没有的目录不展示
+            if (doc == null && pkgPath == null && videoPath == null)
                 return null;
 
             string? previewPath = ResolvePreview(dir, previewProp);
-            string? targetFile = pkgPath;
+            string? targetFile = pkgPath ?? videoPath;
             if (targetFile == null && !string.IsNullOrWhiteSpace(fileProp) &&
                 TryResolveInsideDirectory(dir, fileProp, out var candidate) &&
                 File.Exists(candidate))
@@ -223,6 +233,33 @@ public static class WorkshopScanner
         try
         {
             return Directory.EnumerateFiles(dir, "*.pkg", SearchOption.TopDirectoryOnly).FirstOrDefault();
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private static readonly string[] VideoExtensions =
+        [".mp4", ".webm", ".mkv", ".avi", ".mov", ".m4v", ".wmv", ".flv", ".ts", ".m2ts", ".mpg", ".mpeg", ".rmvb", ".vob"];
+
+    private static string? FindVideoFile(string dir, string? fileProp)
+    {
+        // 1) project.json 的 file 字段指向视频（仅允许条目目录内的安全相对路径）
+        if (!string.IsNullOrWhiteSpace(fileProp) &&
+            VideoExtensions.Contains(Path.GetExtension(fileProp), StringComparer.OrdinalIgnoreCase) &&
+            TryResolveInsideDirectory(dir, fileProp, out var expected) &&
+            File.Exists(expected))
+            return expected;
+
+        // 2) 顶层视频文件兜底，优先非 preview 开头的文件
+        try
+        {
+            return Directory.EnumerateFiles(dir, "*", SearchOption.TopDirectoryOnly)
+                .Where(f => VideoExtensions.Contains(Path.GetExtension(f), StringComparer.OrdinalIgnoreCase))
+                .OrderBy(f => Path.GetFileName(f).StartsWith("preview", StringComparison.OrdinalIgnoreCase) ? 1 : 0)
+                .ThenBy(f => Path.GetFileName(f), StringComparer.OrdinalIgnoreCase)
+                .FirstOrDefault();
         }
         catch
         {
