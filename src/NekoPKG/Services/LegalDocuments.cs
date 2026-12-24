@@ -103,7 +103,7 @@ This document is a concise summary of the License and Disclaimer for quick readi
 
     public const string PrivacyZh = """
 NekoPKG 隐私协议（版本 1.4）
-适用程序：NekoPKG 猫娘壁纸工坊 1.3.0
+适用程序：NekoPKG 猫娘壁纸工坊 1.4.0
 
 一、核心承诺
 NekoPKG 不收集、不存储、不上传任何个人隐私数据。程序没有账号系统、没有遥测/统计分析、没有广告、没有崩溃上报、没有自动后台上传，也没有任何数据出售或共享行为。
@@ -146,7 +146,7 @@ NekoPKG 不收集、不存储、不上传任何个人隐私数据。程序没有
 
     public const string PrivacyEn = """
 NekoPKG Privacy Policy (Version 1.4)
-Applies to: NekoPKG Catgirl Wallpaper Workshop 1.3.0
+Applies to: NekoPKG Catgirl Wallpaper Workshop 1.4.0
 
 1. Core Promise
 NekoPKG collects, stores and uploads no personal privacy data. The app has no account system, telemetry/analytics, advertising, crash reporting, automatic background upload, or sale/sharing of data.

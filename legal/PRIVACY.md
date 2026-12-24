@@ -1,6 +1,6 @@
 # 隐私说明（Privacy Policy）
 
-版本：1.4 · 适用程序：NekoPKG 猫娘壁纸工坊 1.3.0
+版本：1.4 · 适用程序：NekoPKG 猫娘壁纸工坊 1.4.0
 
 ## 核心承诺
 
@@ -31,7 +31,7 @@
 
 1. **检查更新（你主动点击）**：点击「检查更新」按钮时，程序向 GitHub 官方 Release API 发起一次只读 HTTPS GET 请求：
    `https://api.github.com/repos/{owner}/{repo}/releases/latest`
-   请求只包含静态 `User-Agent`（如 `NekoPKG/1.3.0`）与 `Accept: application/vnd.github+json`，**不携带** Token、Cookie、账号信息、Steam 路径、用户名、机器名、设备标识、设置内容或任何日志。
+   请求只包含静态 `User-Agent`（如 `NekoPKG/1.4.0`）与 `Accept: application/vnd.github+json`，**不携带** Token、Cookie、账号信息、Steam 路径、用户名、机器名、设备标识、设置内容或任何日志。
 
 2. **核心组件获取与修复（展示免责声明并确认后开始）**：启动后的组件检测、你点击「检测引擎与组件」或提取前检测发现 `RePKG.exe` 缺失、SHA-256 不匹配或版本不一致时，程序会弹出组件窗口并先展示“请注意……”第三方组件免责声明；**只有你点击“我已知晓，继续下载”后**，程序才会从 GitHub 官方发布页下载固定版本 `RePKG 0.4.0`（0.4.0 是 NekoPKG 的默认组件，其压缩包与可执行文件的基准 SHA-256 已内置于 `NekoPKG.exe`）：
    `https://github.com/notscuffed/repkg/releases/download/v0.4.0-alpha/RePKG.zip`
