@@ -6,13 +6,33 @@ NekoPKG is a Windows desktop utility for scanning Wallpaper Engine Workshop wall
 
 Current version: **v1.3.0**
 
-### Video Library Preview
+### Interface Preview
 
-New in v1.3.0: Video Library shows Wallpaper Engine video wallpapers (such as director's cut movies or comic dramas) in the same card grid as the wallpaper library. It only lists and copies videos and never launches a player.
+#### Wallpaper Library
+
+Defaults to the Scene category. Click cards to multi-select; the bottom bar offers "Add to queue", "Import to editor" and "Extract images".
+
+![Wallpaper Library](screenshots/wallpaper-library-en.png)
+
+#### Video Library
+
+Video wallpapers are shown in the same card grid without launching a player. Click cards to multi-select, then extract individually or batch-copy.
 
 | Video Library | Multi-select |
 | --- | --- |
 | ![Video Library](screenshots/video-library-en.png) | ![Multi-select](screenshots/video-multiselect-en.png) |
+
+#### Extraction Queue
+
+Select wallpapers in the library and click "Add to queue", then start them sequentially on the Extraction Queue page. Per-item and overall progress, cancel, retry failed items and clear finished entries are all available here.
+
+![Extraction Queue](screenshots/batch-queue-en.png)
+
+#### Settings & Diagnostics
+
+Appearance theme, UI language, startup animation toggle, update checks and privacy information live here.
+
+![Settings & Diagnostics](screenshots/settings-en.png)
 
 ### Features
 
@@ -115,7 +135,7 @@ NekoPKG/
 ├─ .gitattributes
 ├─ README.md                       Simplified Chinese documentation
 ├─ README.en.md                    This file (English)
-└─ screenshots/                    Video Library preview images used in the READMEs
+└─ screenshots/                    Interface preview images used in the READMEs
 ```
 
 ### Repository and Releases

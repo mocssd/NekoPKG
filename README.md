@@ -6,17 +6,33 @@ NekoPKG 是一个 Windows 桌面工具，用于扫描 Wallpaper Engine 创意工
 
 当前版本：**v1.3.0**
 
-### 视频库演示
+### 界面演示
 
-v1.3.0 新增视频库：用与壁纸库一致的卡片网格展示 Wallpaper Engine 视频类壁纸（如导演剪辑版电影、漫剧等），只负责列出与复制视频，不调用播放器。
+#### 壁纸库
+
+默认分类为「场景」，连续点击卡片即可多选；底部操作栏提供「加入队列」「导入壁纸编辑器」与「提取图片」。
+
+![壁纸库](screenshots/wallpaper-library-zh.png)
+
+#### 视频库
+
+卡片网格展示 Wallpaper Engine 视频类壁纸，不调用播放器；点击卡片可多选，支持单个提取或批量复制。
 
 | 视频库卡片网格 | 点击多选 |
 | --- | --- |
 | ![视频库卡片网格](screenshots/video-library-zh.png) | ![视频多选](screenshots/video-multiselect-zh.png) |
 
-**批量提取进度**（显示当前文件、总进度与取消按钮；复制过程不调用播放器）
+#### 批量队列
 
-![批量提取进度](screenshots/batch-copy-progress-zh.png)
+在壁纸库选择壁纸后点击「加入队列」，到「提取队列」按顺序执行；页面显示当前项与总体进度，并支持取消、重试失败项与清理已完成项。
+
+![批量队列](screenshots/batch-queue-zh.png)
+
+#### 设置与诊断
+
+外观主题、界面语言、启动动画开关、更新检查与隐私说明集中在此。
+
+![设置与诊断](screenshots/settings-zh.png)
 
 ### 主要功能
 
@@ -119,7 +135,7 @@ NekoPKG/
 ├─ .gitattributes
 ├─ README.md                       本说明（简体中文）
 ├─ README.en.md                    English documentation
-└─ screenshots/                    README 中的视频库演示图
+└─ screenshots/                    README 界面演示截图
 ```
 
 ### 仓库与发布
