@@ -36,6 +36,9 @@ public sealed class AppSettings
     /// <summary>上一次显示的猫娘气泡台词索引，用于避免每次启动重复。</summary>
     public int LastNekoLineIndex { get; set; } = -1;
 
+    /// <summary>上一次成功提取视频时选择的保存目录（留空则回退到系统视频目录）。</summary>
+    public string LastVideoExportDirectory { get; set; } = "";
+
     public bool HasAcceptedEula(string version)
         => string.Equals(EulaAcceptedVersion, version, StringComparison.OrdinalIgnoreCase);
 

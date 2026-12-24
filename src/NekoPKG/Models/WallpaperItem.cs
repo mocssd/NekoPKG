@@ -17,6 +17,7 @@ public sealed class WallpaperItem : INotifyPropertyChanged
     private static readonly Brush OtherBrush = Freeze("#64748B");
 
     private bool _isSelected;
+    private bool _isVideoSelected;
 
     public required string Id { get; init; }
     public required string Title { get; init; }
@@ -68,6 +69,18 @@ public sealed class WallpaperItem : INotifyPropertyChanged
         {
             if (_isSelected == value) return;
             _isSelected = value;
+            OnPropertyChanged();
+        }
+    }
+
+    /// <summary>视频库卡片选择状态，与壁纸库的多选相互独立。</summary>
+    public bool IsVideoSelected
+    {
+        get => _isVideoSelected;
+        set
+        {
+            if (_isVideoSelected == value) return;
+            _isVideoSelected = value;
             OnPropertyChanged();
         }
     }

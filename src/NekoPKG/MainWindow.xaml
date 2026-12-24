@@ -460,6 +460,7 @@
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="*"/>
                             <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
 
                         <Grid Grid.Row="0">
@@ -477,59 +478,96 @@
                         </Grid>
 
                         <Grid Grid.Row="1" Margin="0,14,0,10">
-                            <TextBlock x:Name="TxtVideoCount" Text="0" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource InkSoft}" VerticalAlignment="Center"/>
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock x:Name="TxtVideoCount" Text="0" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource InkSoft}" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="TxtVideoLastDir" Text="" FontSize="11.5" Foreground="{DynamicResource Muted}" Margin="0,3,0,0"
+                                           TextTrimming="CharacterEllipsis" MaxWidth="540" HorizontalAlignment="Left"/>
+                            </StackPanel>
                             <TextBlock Text="{DynamicResource Video.Hint}" FontSize="11.5" Foreground="{DynamicResource Muted}" HorizontalAlignment="Right" VerticalAlignment="Center"
-                                       TextTrimming="CharacterEllipsis" MaxWidth="620" ToolTip="{DynamicResource Video.Hint}"/>
+                                       TextTrimming="CharacterEllipsis" MaxWidth="420" ToolTip="{DynamicResource Video.Hint}"/>
                         </Grid>
 
-                        <Border x:Name="VideoCopyPanel" Grid.Row="3" Style="{StaticResource CardBorder}" Padding="14,10" Margin="0,10,0,0" CornerRadius="16" Visibility="Collapsed">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto"/>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                </Grid.ColumnDefinitions>
-                                <StackPanel Grid.Column="0" VerticalAlignment="Center" MaxWidth="240">
-                                    <TextBlock Text="{DynamicResource Video.Copy.ProgressTitle}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource Ink}" TextTrimming="CharacterEllipsis"/>
-                                    <TextBlock x:Name="TxtVideoCopyFile" Text="" FontSize="11" Foreground="{DynamicResource Muted}" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
-                                </StackPanel>
-                                <StackPanel Grid.Column="1" Margin="16,0" VerticalAlignment="Center">
-                                    <ProgressBar x:Name="VideoCopyProgress" Style="{StaticResource SlimProgress}" Height="8" Maximum="100" Value="0"/>
-                                    <TextBlock x:Name="TxtVideoCopyStatus" Text="" FontSize="11" Foreground="{DynamicResource Muted}" Margin="0,5,0,0" TextTrimming="CharacterEllipsis"/>
-                                </StackPanel>
-                                <Button x:Name="BtnVideoCopyCancel" Grid.Column="2" Style="{StaticResource SecondaryButton}" Content="{DynamicResource Video.Copy.Cancel}"
-                                        VerticalAlignment="Center" Click="VideoCopyCancel_Click"/>
-                            </Grid>
-                        </Border>
-
+                        <!-- 视频卡片网格 -->
                         <Grid Grid.Row="2">
                             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,2,4,2">
                                 <ItemsControl x:Name="VideoList">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <WrapPanel Orientation="Horizontal"/>
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
-                                            <Border Style="{StaticResource CardBorder}" Padding="14" Margin="0,0,0,12" CornerRadius="18">
+                                            <Border x:Name="VideoCard" Width="224" Height="214" Margin="0,0,12,14"
+                                                    CornerRadius="18" Background="{DynamicResource CardBackgroundBrush}" Cursor="Hand"
+                                                    RenderTransformOrigin="0.5,0.5" ToolTip="{Binding TargetFile}"
+                                                    MouseLeftButtonUp="VideoCard_MouseLeftButtonUp">
+                                                <Border.RenderTransform>
+                                                    <ScaleTransform ScaleX="1" ScaleY="1"/>
+                                                </Border.RenderTransform>
+                                                <Border.Effect>
+                                                    <DropShadowEffect BlurRadius="14" ShadowDepth="2" Direction="270" Opacity="0.06" Color="#6D28D9"/>
+                                                </Border.Effect>
+                                                <Border.Style>
+                                                    <Style TargetType="Border">
+                                                        <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+                                                        <Setter Property="BorderThickness" Value="1"/>
+                                                        <Style.Triggers>
+                                                            <Trigger Property="IsMouseOver" Value="True">
+                                                                <Setter Property="BorderBrush" Value="{DynamicResource CardHoverBorderBrush}"/>
+                                                            </Trigger>
+                                                            <DataTrigger Binding="{Binding IsVideoSelected}" Value="True">
+                                                                <Setter Property="BorderBrush" Value="{DynamicResource SelectedBorderBrush}"/>
+                                                                <Setter Property="BorderThickness" Value="2"/>
+                                                            </DataTrigger>
+                                                            <EventTrigger RoutedEvent="MouseEnter">
+                                                                <BeginStoryboard>
+                                                                    <Storyboard>
+                                                                        <DoubleAnimation Storyboard.TargetProperty="RenderTransform.(ScaleTransform.ScaleX)" To="1.025" Duration="0:0:0.16"/>
+                                                                        <DoubleAnimation Storyboard.TargetProperty="RenderTransform.(ScaleTransform.ScaleY)" To="1.025" Duration="0:0:0.16"/>
+                                                                    </Storyboard>
+                                                                </BeginStoryboard>
+                                                            </EventTrigger>
+                                                            <EventTrigger RoutedEvent="MouseLeave">
+                                                                <BeginStoryboard>
+                                                                    <Storyboard>
+                                                                        <DoubleAnimation Storyboard.TargetProperty="RenderTransform.(ScaleTransform.ScaleX)" To="1" Duration="0:0:0.2"/>
+                                                                        <DoubleAnimation Storyboard.TargetProperty="RenderTransform.(ScaleTransform.ScaleY)" To="1" Duration="0:0:0.2"/>
+                                                                    </Storyboard>
+                                                                </BeginStoryboard>
+                                                            </EventTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Border.Style>
                                                 <Grid>
-                                                    <Grid.ColumnDefinitions>
-                                                        <ColumnDefinition Width="176"/>
-                                                        <ColumnDefinition Width="*"/>
-                                                        <ColumnDefinition Width="Auto"/>
-                                                    </Grid.ColumnDefinitions>
-                                                    <Border Grid.Column="0" Width="176" Height="100" CornerRadius="12" ClipToBounds="True">
+                                                    <Grid.RowDefinitions>
+                                                        <RowDefinition Height="126"/>
+                                                        <RowDefinition Height="*"/>
+                                                    </Grid.RowDefinitions>
+                                                    <Border Grid.Row="0" CornerRadius="17,17,0,0">
                                                         <Border.Background>
                                                             <ImageBrush ImageSource="{Binding Preview}" Stretch="UniformToFill"/>
                                                         </Border.Background>
                                                     </Border>
-                                                    <StackPanel Grid.Column="1" Margin="16,0,14,0" VerticalAlignment="Center">
-                                                        <TextBlock Text="{Binding Title}" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource Ink}"
-                                                                   TextTrimming="CharacterEllipsis" ToolTip="{Binding Title}"/>
-                                                        <TextBlock Text="{Binding Subtitle}" FontSize="11.5" Foreground="{DynamicResource Muted}" Margin="0,4,0,0" TextTrimming="CharacterEllipsis"/>
-                                                        <TextBlock FontSize="11.5" Foreground="{DynamicResource InkSoft}" Margin="0,6,0,0" TextTrimming="CharacterEllipsis" ToolTip="{Binding TargetFile}">
-                                                            <Run Text="{DynamicResource Video.FileLabel}"/><Run Text="{Binding TargetFile}"/>
-                                                        </TextBlock>
-                                                    </StackPanel>
-                                                    <StackPanel Grid.Column="2" VerticalAlignment="Center">
-                                                        <Button Style="{StaticResource PrimaryButton}" Content="{DynamicResource Video.Extract}" Padding="18,9"
-                                                                Click="ExtractVideo_Click" Tag="{Binding}"/>
+                                                    <Border Grid.Row="0" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="10"
+                                                            CornerRadius="9" Background="{Binding TypeBrush}" Padding="9,4">
+                                                        <TextBlock Text="{Binding TypeLabel}" Foreground="White" FontSize="11" FontWeight="SemiBold"/>
+                                                    </Border>
+                                                    <Border Grid.Row="0" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="10"
+                                                            Width="24" Height="24" CornerRadius="12" Background="{DynamicResource SelectedBorderBrush}"
+                                                            Visibility="{Binding IsVideoSelected, Converter={StaticResource BoolToVis}}">
+                                                        <TextBlock Text="&#xE73E;" FontFamily="Segoe MDL2 Assets" FontSize="11" Foreground="White"
+                                                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                    </Border>
+                                                    <Border Grid.Row="0" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="8"
+                                                            CornerRadius="8" Background="#99000000" Padding="7,3">
+                                                        <TextBlock Text="{Binding Source}" Foreground="White" FontSize="10.5"/>
+                                                    </Border>
+                                                    <StackPanel Grid.Row="1" Margin="12,8,12,6">
+                                                        <TextBlock Text="{Binding Title}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource Ink}"
+                                                                   TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="37" LineHeight="18"/>
+                                                        <TextBlock Text="{Binding Subtitle}" FontSize="10.5" Foreground="{DynamicResource Muted}" Margin="0,4,0,0"
+                                                                   TextTrimming="CharacterEllipsis"/>
                                                     </StackPanel>
                                                 </Grid>
                                             </Border>
@@ -547,6 +585,57 @@
                                         HorizontalAlignment="Center" Margin="0,14,0,0" Click="Rescan_Click"/>
                             </StackPanel>
                         </Grid>
+
+                        <!-- 视频底部操作栏 -->
+                        <Border Grid.Row="3" Style="{StaticResource CardBorder}" Padding="14,12" Margin="0,10,0,0" CornerRadius="20">
+                            <Grid>
+                                <StackPanel x:Name="NoVideoSelectionPanel" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Image Source="pack://application:,,,/Assets/neko_box.png" Width="46" Height="46" Stretch="Uniform"/>
+                                    <TextBlock Text="{DynamicResource Video.NoSelection}" FontSize="12.5" Foreground="{DynamicResource InkSoft}"
+                                               VerticalAlignment="Center" Margin="10,0,0,0" TextWrapping="Wrap" MaxWidth="820"/>
+                                </StackPanel>
+
+                                <Grid x:Name="SelectedVideoPanel" Visibility="Collapsed">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Border Grid.Column="0" Width="94" Height="60" CornerRadius="12" VerticalAlignment="Center">
+                                        <Border.Background>
+                                            <ImageBrush x:Name="VideoSelPreviewBrush" Stretch="UniformToFill"/>
+                                        </Border.Background>
+                                    </Border>
+                                    <StackPanel Grid.Column="1" Margin="14,0,12,0" VerticalAlignment="Center">
+                                        <TextBlock x:Name="TxtVideoSelTitle" Text="" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource Ink}" TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock x:Name="TxtVideoSelMeta" Text="" FontSize="11.5" Foreground="{DynamicResource Muted}" Margin="0,3,0,0" TextTrimming="CharacterEllipsis"/>
+                                    </StackPanel>
+                                    <Button x:Name="BtnVideoExtract" Grid.Column="2" Style="{StaticResource PrimaryButton}" Content="{DynamicResource Video.Extract}"
+                                            Margin="8,0,0,0" Padding="22,10" VerticalAlignment="Center" Click="ExtractVideo_Click"/>
+                                </Grid>
+                            </Grid>
+                        </Border>
+
+                        <!-- 视频复制进度 -->
+                        <Border x:Name="VideoCopyPanel" Grid.Row="4" Style="{StaticResource CardBorder}" Padding="14,10" Margin="0,10,0,0" CornerRadius="16" Visibility="Collapsed">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0" VerticalAlignment="Center" MaxWidth="240">
+                                    <TextBlock x:Name="TxtVideoCopyTitle" Text="{DynamicResource Video.Copy.ProgressTitle}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource Ink}" TextTrimming="CharacterEllipsis"/>
+                                    <TextBlock x:Name="TxtVideoCopyFile" Text="" FontSize="11" Foreground="{DynamicResource Muted}" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Margin="16,0" VerticalAlignment="Center">
+                                    <ProgressBar x:Name="VideoCopyProgress" Style="{StaticResource SlimProgress}" Height="8" Maximum="100" Value="0"/>
+                                    <TextBlock x:Name="TxtVideoCopyStatus" Text="" FontSize="11" Foreground="{DynamicResource Muted}" Margin="0,5,0,0" TextTrimming="CharacterEllipsis"/>
+                                </StackPanel>
+                                <Button x:Name="BtnVideoCopyCancel" Grid.Column="2" Style="{StaticResource SecondaryButton}" Content="{DynamicResource Video.Copy.Cancel}"
+                                        VerticalAlignment="Center" Click="VideoCopyCancel_Click"/>
+                            </Grid>
+                        </Border>
                     </Grid>
 
                     <!-- ================= PKG 手动提取页 ================= -->
