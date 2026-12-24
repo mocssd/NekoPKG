@@ -4,7 +4,7 @@
 
 NekoPKG 是一个 Windows 桌面工具，用于扫描 Wallpaper Engine 创意工坊壁纸，并通过第三方 `RePKG.exe` 提取壁纸资源。界面与检测逻辑均为原创实现，核心解包功能由 NotScuffed 的 MIT 开源组件提供。
 
-当前版本：**v1.4.0**
+当前版本：**v1.3.1**
 
 ### 界面演示
 
@@ -55,7 +55,7 @@ NekoPKG 是一个 Windows 桌面工具，用于扫描 Wallpaper Engine 创意工
 ### 使用前准备
 
 1. 安装 Steam 与 Wallpaper Engine，并订阅需要的创意工坊壁纸。
-2. 从 [Releases](https://github.com/mocssd/NekoPKG/releases) 下载最新版本：推荐完整压缩包 `NekoPKG-v1.4.0-win-x64.zip`（内含 `NekoPKG.exe`、`RePKG.exe` 与文档）；也可只下载 `NekoPKG.exe`，缺少组件时按提示获取。
+2. 从 [Releases](https://github.com/mocssd/NekoPKG/releases) 下载最新版本：推荐完整压缩包 `NekoPKG-v1.3.1-win-x64.zip`（内含 `NekoPKG.exe`、`RePKG.exe` 与文档）；也可只下载 `NekoPKG.exe`，缺少组件时按提示获取。
 3. 解压到你有写入权限的目录并运行 `NekoPKG.exe`。`RePKG.exe` 需要与 `NekoPKG.exe` 位于同一目录。
 4. 如多人共用电脑或发布目录权限较宽，建议在文件属性 → 安全中收紧发布目录 ACL，仅允许当前账户写入，避免其他账户替换 `RePKG.exe` 或本地可信记录；操作前请先备份。
 

@@ -11,9 +11,9 @@
     <RootNamespace>NekoPKG</RootNamespace>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>1.4.0</Version>
-    <AssemblyVersion>1.4.0.0</AssemblyVersion>
-    <FileVersion>1.4.0.0</FileVersion>
+    <Version>1.3.1</Version>
+    <AssemblyVersion>1.3.1.0</AssemblyVersion>
+    <FileVersion>1.3.1.0</FileVersion>
     <Product>NekoPKG 猫娘壁纸工坊</Product>
     <Company>mocssd</Company>
     <Copyright>Copyright © 2026 mocssd</Copyright>

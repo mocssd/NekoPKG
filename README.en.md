@@ -4,7 +4,7 @@
 
 NekoPKG is a Windows desktop utility for scanning Wallpaper Engine Workshop wallpapers and extracting their assets through the third-party `RePKG.exe`. The GUI, detection logic and wrapper are original implementations; the core unpacking engine is provided by NotScuffed under the MIT License.
 
-Current version: **v1.4.0**
+Current version: **v1.3.1**
 
 ### Interface Preview
 
@@ -55,7 +55,7 @@ Appearance theme, UI language, startup animation toggle, update checks, copyable
 ### Before You Start
 
 1. Install Steam and Wallpaper Engine and subscribe to the Workshop wallpapers you want to process.
-2. Download the latest build from [Releases](https://github.com/mocssd/NekoPKG/releases). The recommended full package is `NekoPKG-v1.4.0-win-x64.zip` (includes `NekoPKG.exe`, `RePKG.exe` and documentation). You may also download `NekoPKG.exe` alone and let the app obtain the missing component when prompted.
+2. Download the latest build from [Releases](https://github.com/mocssd/NekoPKG/releases). The recommended full package is `NekoPKG-v1.3.1-win-x64.zip` (includes `NekoPKG.exe`, `RePKG.exe` and documentation). You may also download `NekoPKG.exe` alone and let the app obtain the missing component when prompted.
 3. Extract the files to a folder where you have write permission and run `NekoPKG.exe`. `RePKG.exe` must be in the same folder as `NekoPKG.exe`.
 4. On a shared computer or if the release folder is broadly writable, consider tightening its ACL in File Properties → Security so only your account can write to it; this helps prevent other accounts from replacing `RePKG.exe` or the local trusted records. Back up the folder before changing permissions.
 

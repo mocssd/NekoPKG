@@ -2,7 +2,7 @@
   "App.BrandSubtitle": "Neko Wallpaper Workshop",
   "App.Copyright": "© 2026 mocssd · Non-commercial license",
   "App.UnhandledException": "NekoPKG encountered an unhandled error:\n{0}\n\nThe app will try to keep running. If this keeps happening, export a diagnostic bundle from Settings & Diagnostics.",
-  "App.VersionTooltip": "NekoPKG v1.4.0 · CC BY-NC 4.0 · https://github.com/mocssd/NekoPKG",
+  "App.VersionTooltip": "NekoPKG v1.3.1 · CC BY-NC 4.0 · https://github.com/mocssd/NekoPKG",
   "App.WindowTitle": "NekoPKG — Neko Wallpaper Workshop",
   "Busy.CancelExtract": "Cancel extraction",
   "Busy.Canceling": "Canceling…",
