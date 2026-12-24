@@ -64,6 +64,16 @@
         <GradientStop Color="#EBF6FF" Offset="1"/>
     </LinearGradientBrush>
 
+    <RadialGradientBrush x:Key="WindowGlowPinkBrush">
+        <GradientStop Color="#66EC4899" Offset="0"/>
+        <GradientStop Color="#00EC4899" Offset="1"/>
+    </RadialGradientBrush>
+
+    <RadialGradientBrush x:Key="WindowGlowPurpleBrush">
+        <GradientStop Color="#557C3AED" Offset="0"/>
+        <GradientStop Color="#007C3AED" Offset="1"/>
+    </RadialGradientBrush>
+
     <BooleanToVisibilityConverter x:Key="BoolToVis"/>
 
     <!-- ===== 按钮模板 ===== -->

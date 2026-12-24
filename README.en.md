@@ -30,7 +30,7 @@ Select wallpapers in the library and click "Add to queue", then start them seque
 
 #### Settings & Diagnostics
 
-Appearance theme, UI language, startup animation toggle, update checks and privacy information live here.
+Appearance theme, UI language, startup animation toggle, update checks, copyable environment summary, diagnostic export and legal document buttons live here; the bottom row provides "Terms of Use", "Disclaimer", "Open Source Licenses" and "Privacy Policy" for reading the full texts at any time.
 
 ![Settings & Diagnostics](screenshots/settings-en.png)
 
@@ -40,16 +40,17 @@ Appearance theme, UI language, startup animation toggle, update checks and priva
 - **Video library**: shows Wallpaper Engine video wallpapers (such as director's cut movies or comic dramas) in the same card grid as the wallpaper library, with title, source, size and file path, without launching any player. Click cards to select multiple videos (click again to deselect). With one selected, click "Extract video" to choose a destination and file name; with several selected, choose a destination folder to batch-copy them with their original file names (duplicate names get a numeric suffix). Copying shows overall progress and supports cancellation; it writes to a temporary file first, so canceling or failing never damages an existing file. The last successful destination is saved locally and reused as the default next time.
 - **Batch queue**: click cards in the library to select multiple wallpapers (click again to deselect). "Add to queue" puts all selected scene wallpapers into the same queue without starting it, so you can click Start manually on the Extraction Queue page; "Extract images" first opens an in-app confirmation dialog and then queues and starts extraction immediately. Extract-all scenes and manual PKG files also add to the sequential queue with per-item and overall progress bars. Cancel the current job, retry failed items and clear finished entries; new jobs can still be added while the queue runs. When every job succeeds, a completion dialog shows the completed count, image count, elapsed time and output folder, with a button to open the output folder directly.
 - **Consistent in-app dialogs**: message and confirmation prompts use themed in-app dialogs that match light/dark themes and the Chinese/English UI. Extract-selected confirmation, extract-all confirmation, manual output overwrite confirmation, multi-file confirmation and unhandled-error notices no longer use the default system message box.
-- **Extraction failure dialog and diagnostic bundle**: when extraction fails, a dialog lists the failed items, input/output paths and error reasons, and offers retry or diagnostic export. The ZIP bundle is generated locally and never uploaded automatically; it contains a report, settings, scan log, queue and extraction logs.
+- **Extraction failure dialog and diagnostic bundle**: when extraction fails, a dialog lists the failed items, input/output paths and error reasons, and offers retry or diagnostic export. The ZIP bundle is generated locally and never uploaded automatically; export automatically redacts local paths to `<REDACTED_PATH>` and replaces the user name and machine name with `<USER>` and `<HOST>`. It contains a report, settings, scan log, queue and extraction logs to help diagnose problems; Settings can export a bundle, open the local data folder and copy the environment summary in one click.
 - **Manual PKG / MPKG extraction**: click or drop one or more `.pkg` / `.mpkg` files. `.mpkg` files are copied to a temporary `.pkg` first, leaving the original unchanged. Multiple files are extracted into per-file subfolders.
 - **Images only**: after extraction, removes only intermediate files created by that extraction and never deletes pre-existing files in the output directory (can be disabled in Settings; importing to the wallpaper editor keeps the full project).
 - **Startup animation and toggle**: plays a mascot-themed intro on launch (click or press Esc / Space / Enter to skip). It can be disabled in Settings and is enabled by default; when disabled, the next launch goes straight to the main window.
 - **Chinese and English UI**: switch between 简体中文 and English instantly; settings, dialogs, component prompts, error messages and extraction logs follow the selected language.
-- **Dark mode and random mascot lines**: automatic, light and dark themes, plus a random Chinese/English sidebar line on each launch.
+- **Dark mode and clickable mascot bubble**: automatic, light and dark themes, with a softer neutral blue-gray dark palette; a random Chinese/English sidebar line is shown on each launch, and clicking the mascot bubble cycles to the next line in order with a click sound.
 - **Update check**: contacts the official GitHub Releases API only when clicked and shows a built-in dialog with the new version, release notes, repository link and download link. It never downloads or runs an update automatically.
 - **Third-party component check**: verifies the presence, version and SHA-256 of `RePKG.exe` locally. `RePKG 0.4.0` is the default component, and its archive and executable SHA-256 baselines are compiled into `NekoPKG.exe`. If it is missing or fails verification, a third-party disclaimer is shown first; download, double verification, backup and install (with rollback on failure) happen only after confirmation.
 - **Upstream component update notice**: clicking "Check engine and components" queries the latest `notscuffed/repkg` Release. If a newer version exists, the app shows its version and downloads only after the user confirms the disclaimer, then records the locally computed hash in `%LOCALAPPDATA%\NekoPKG\repkg-trusted.json`.
-- **First-run license**: on first launch (or after a license version update), the app shows the EULA/Disclaimer and requires agreement before entering the main window; it can be reviewed again in Settings.
+- **First-run license**: on first launch (or after a license version update), the app shows the EULA/Disclaimer and requires agreement before entering the main window; the four buttons at the bottom of Settings reopen Terms of Use, Disclaimer, Open Source Licenses and Privacy Policy at any time.
+- **Settings & Diagnostics**: manages the output folder, Images Only mode, theme, UI language and startup animation toggle; environment detection is shown as a summary card with one-click copy (the full detection log remains below); export diagnostic bundle and open local data folder buttons sit beside the log, and legal documents open in themed in-app dialogs.
 
 ### Before You Start
 
@@ -63,15 +64,15 @@ Appearance theme, UI language, startup animation toggle, update checks and priva
 1. Read and accept the EULA/Disclaimer on first launch to enter the main window.
 2. The app automatically detects Steam, Wallpaper Engine and the Workshop directory. If detection fails, specify the Wallpaper Engine installation directory, Workshop directory or a Steam library directory manually in Settings.
 3. Click cards in the wallpaper library to select multiple wallpapers (click again to deselect; the default filter is Scene, and Video / All remain available): "Add to queue" only adds the selected scene wallpapers to one queue so you can start it manually on the Extraction Queue page, while "Extract images" opens a confirmation dialog and then queues and starts extraction immediately. To browse or copy video wallpapers separately, open Video Library: click cards to select multiple videos; with one selected, click "Extract video" to choose a destination and file name, while selecting several lets you choose a destination folder and batch-copy them with their original file names. The bottom panel shows overall progress and remembers the last saved destination. You can also switch to Manual PKG Extraction for local `.pkg` / `.mpkg` files (multiple selection and multi-file drop are supported). The Extraction Queue page shows per-item and overall progress and lets you cancel, retry failed items or clear records.
-4. Settings lets you change the default output directory, Images Only mode, theme, UI language and the startup animation toggle, check component status, view the detection log and export a diagnostic bundle.
+4. Settings lets you change the default output directory, Images Only mode, theme, UI language and the startup animation toggle, check component status, copy the environment summary, view the detection log, export an automatically redacted diagnostic bundle, open the local data folder, and read Terms of Use, Disclaimer, Open Source Licenses and Privacy Policy via the four bottom buttons.
 5. Click "Check for updates" to check for a newer release. Click "Check engine and components" to re-verify the local component and check for an upstream component update.
-6. If extraction fails, retry the failed items or export a diagnostic bundle from the failure dialog. The ZIP bundle is saved to a local location you choose and is never uploaded automatically.
+6. If extraction fails, retry the failed items or export a diagnostic bundle from the failure dialog. The ZIP bundle is saved to a local location you choose, is automatically redacted for local paths, user name and machine name on export, and is never uploaded automatically.
 
 ### Privacy and Network Access
 
 - No personal data is collected or uploaded. There is no telemetry, analytics, account system or advertising.
 - Settings are stored locally in `%LOCALAPPDATA%\NekoPKG\settings.json`; hashes of a user-approved newer component are stored in `%LOCALAPPDATA%\NekoPKG\repkg-trusted.json`.
-- A diagnostic bundle is generated and saved locally only when you choose to export it; it is never uploaded and does not contain wallpaper or PKG file contents. Settings and logs stay on your machine.
+- A diagnostic bundle is generated and saved locally only when you choose to export it; it is never uploaded and does not contain wallpaper or PKG file contents. Export automatically redacts local paths (`<REDACTED_PATH>`), user names (`<USER>`) and machine names (`<HOST>`); settings and logs stay on your machine.
 - Network access occurs only for manual update checks (`api.github.com`), downloads of the default or a newer component after confirming the disclaimer (`github.com` / `*.githubusercontent.com`), and upstream component version checks (`api.github.com`).
 - Startup scans and regular use do not perform unrelated network access. See the [Privacy Notice](legal/PRIVACY.md) for details.
 
@@ -111,19 +112,20 @@ NekoPKG/
 │  ├─ App.xaml / App.xaml.cs       Entry point and first-run license gate
 │  ├─ MainWindow.xaml(.cs)         Main window
 │  ├─ app.manifest
-│  ├─ Views/                       License, update, component prompt, download, internal message, batch completion and extraction result dialogs
+│  ├─ Views/                       License, update, component prompt, download, internal message, extraction result and legal document dialogs
 │  │  ├─ AppMessageDialog.xaml(.cs)
 │  │  ├─ BatchCompletedDialog.xaml(.cs)
 │  │  ├─ ComponentDownloadDialog.xaml(.cs)
 │  │  ├─ EulaDialog.xaml(.cs)
 │  │  ├─ ExtractionFailedDialog.xaml(.cs)
+│  │  ├─ LegalDocumentDialog.xaml(.cs)
 │  │  ├─ RepkgUpdateDialog.xaml(.cs)
 │  │  └─ UpdateDialog.xaml(.cs)
 │  ├─ Models/                     Wallpaper, extraction job and failure models
 │  ├─ Localization/               Simplified Chinese and English UI strings (embedded JSON)
-│  ├─ Services/                    Detection, settings, localization, queue log, diagnostic bundle, update and component services
+│  ├─ Services/                    Detection, settings, localization, queue log, redacted diagnostic bundle, legal documents, update and component services
 │  ├─ Themes/Styles.xaml           Light / dark themes and control styles
-│  └─ Assets/                      Original mascot art, banner and app icon
+│  └─ Assets/                      Original mascot art, banner, app icon and bubble click sound
 ├─ vendor/repkg/RePKG.exe          Bundled third-party RePKG.exe (MIT, unmodified)
 ├─ legal/                          EULA, privacy notice, third-party and attribution notices
 ├─ tools/stamp_assets.py           Asset maintenance script

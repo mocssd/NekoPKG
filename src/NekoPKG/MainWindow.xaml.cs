@@ -3,11 +3,13 @@ using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
@@ -21,6 +23,51 @@ namespace NekoPKG;
 public partial class MainWindow : Window
 {
     private enum BusyMode { None, Scan, Extract }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct NativePoint { public int X; public int Y; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MinMaxInfo
+    {
+        public NativePoint Reserved;
+        public NativePoint MaxSize;
+        public NativePoint MaxPosition;
+        public NativePoint MinTrackSize;
+        public NativePoint MaxTrackSize;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct NativeRect { public int Left; public int Top; public int Right; public int Bottom; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MonitorInfo
+    {
+        public int Size;
+        public NativeRect Monitor;
+        public NativeRect Work;
+        public int Flags;
+    }
+
+    private const uint MonitorDefaultToNearest = 0x00000002;
+    private const uint SndAsync = 0x0001;
+    private const uint SndNoDefault = 0x0002;
+    private const uint SndMemory = 0x0004;
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr MonitorFromWindow(IntPtr hwnd, uint flags);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, EntryPoint = "GetMonitorInfoW")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetMonitorInfo(IntPtr monitor, ref MonitorInfo info);
+
+    [DllImport("winmm.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool PlaySound(IntPtr sound, IntPtr module, uint flags);
+
+    private HwndSource? _hwndSource;
+    private byte[]? _clickSoundBytes;
+    private GCHandle _clickSoundHandle;
 
     private readonly ObservableCollection<WallpaperItem> _items = new();
     private readonly ObservableCollection<WallpaperItem> _videos = new();
@@ -185,7 +232,7 @@ public partial class MainWindow : Window
         TxtCurrentVersion.Text = F("Settings.VersionFormat", AppInfo.Version, AppInfo.Author, AppInfo.LicenseName);
 
         UpdateOutputPathUi();
-        UpdateEulaStateUi();
+        UpdateMaximizeButtonVisual();
         _initialized = true;
         SwitchPage("library");
         UpdateSelectionUi();
@@ -221,7 +268,7 @@ public partial class MainWindow : Window
 
         UpdateMascotBubbleText();
         UpdateThemeHint();
-        UpdateEulaStateUi();
+        UpdateMaximizeButtonVisual();
         TxtCurrentVersion.Text = F("Settings.VersionFormat", AppInfo.Version, AppInfo.Author, AppInfo.LicenseName);
         UpdateCountsAndStats();
         UpdateDiagnostics();
@@ -323,26 +370,133 @@ public partial class MainWindow : Window
         ShowToast(T(enabled ? "Toast.StartupOn" : "Toast.StartupOff"), false);
     }
 
-    private void UpdateEulaStateUi()
-    {
-        if (TxtEulaState == null) return;
-        if (string.IsNullOrWhiteSpace(_settings.EulaAcceptedVersion))
-        {
-            TxtEulaState.Text = T("Settings.Eula.None");
-            return;
-        }
-        TxtEulaState.Text = string.IsNullOrWhiteSpace(_settings.EulaAcceptedAt)
-            ? F("Settings.Eula.Accepted", _settings.EulaAcceptedVersion)
-            : F("Settings.Eula.AcceptedAt", _settings.EulaAcceptedVersion, _settings.EulaAcceptedAt);
-    }
-
     private void ShowEula_Click(object sender, RoutedEventArgs e)
     {
         var dlg = new EulaDialog(reviewMode: true) { Owner = this };
         dlg.ShowDialog();
     }
 
+    private void ShowDisclaimer_Click(object sender, RoutedEventArgs e)
+        => ShowLegalDocument(LegalDocumentKind.Disclaimer);
+
+    private void ShowOpenSource_Click(object sender, RoutedEventArgs e)
+        => ShowLegalDocument(LegalDocumentKind.OpenSource);
+
+    private void ShowPrivacy_Click(object sender, RoutedEventArgs e)
+        => ShowLegalDocument(LegalDocumentKind.Privacy);
+
+    private void ShowLegalDocument(LegalDocumentKind kind)
+    {
+        var dlg = new LegalDocumentDialog(kind) { Owner = this };
+        dlg.ShowDialog();
+    }
+
+    private void MascotBubble_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        var next = NekoLines.Next(_settings.LastNekoLineIndex, LocalizationService.CurrentLanguage);
+        TxtMascotBubble.Text = next.Text;
+        _settings.LastNekoLineIndex = next.Index;
+        _settings.Save();
+        PlayMascotClickSound();
+        e.Handled = true;
+    }
+
+    private void PlayMascotClickSound()
+    {
+        if (_clickSoundBytes == null || !_clickSoundHandle.IsAllocated) return;
+        try
+        {
+            PlaySound(_clickSoundHandle.AddrOfPinnedObject(), IntPtr.Zero, SndAsync | SndMemory | SndNoDefault);
+        }
+        catch
+        {
+            // 没有音频设备时静默忽略，不影响气泡切换
+        }
+    }
+
+    private void UpdateMaximizeButtonVisual()
+    {
+        if (BtnMaximize == null) return;
+        bool maximized = WindowState == WindowState.Maximized;
+        BtnMaximize.Content = maximized ? "\uE923" : "\uE922";
+        BtnMaximize.ToolTip = T(maximized ? "Common.Restore" : "Common.Maximize");
+    }
+
     // ===================== 窗口生命周期 =====================
+
+    protected override void OnSourceInitialized(EventArgs e)
+    {
+        base.OnSourceInitialized(e);
+        if (PresentationSource.FromVisual(this) is HwndSource source)
+        {
+            _hwndSource = source;
+            source.AddHook(WndProc);
+        }
+        LoadMascotClickSound();
+    }
+
+    protected override void OnStateChanged(EventArgs e)
+    {
+        base.OnStateChanged(e);
+        UpdateMaximizeButtonVisual();
+    }
+
+    protected override void OnClosed(EventArgs e)
+    {
+        if (_hwndSource != null)
+        {
+            _hwndSource.RemoveHook(WndProc);
+            _hwndSource = null;
+        }
+        try { PlaySound(IntPtr.Zero, IntPtr.Zero, 0); } catch { }
+        if (_clickSoundHandle.IsAllocated) _clickSoundHandle.Free();
+        _clickSoundBytes = null;
+        base.OnClosed(e);
+    }
+
+    /// <summary>最大化时限制在显示器工作区内，避免无边框窗口越过任务栏。</summary>
+    private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        const int WmGetMinMaxInfo = 0x0024;
+        if (msg == WmGetMinMaxInfo)
+        {
+            var info = Marshal.PtrToStructure<MinMaxInfo>(lParam);
+            IntPtr monitor = MonitorFromWindow(hwnd, MonitorDefaultToNearest);
+            if (monitor != IntPtr.Zero)
+            {
+                var monitorInfo = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
+                if (GetMonitorInfo(monitor, ref monitorInfo))
+                {
+                    NativeRect work = monitorInfo.Work;
+                    NativeRect screen = monitorInfo.Monitor;
+                    info.MaxPosition.X = Math.Abs(work.Left - screen.Left);
+                    info.MaxPosition.Y = Math.Abs(work.Top - screen.Top);
+                    info.MaxSize.X = Math.Abs(work.Right - work.Left);
+                    info.MaxSize.Y = Math.Abs(work.Bottom - work.Top);
+                    Marshal.StructureToPtr(info, lParam, true);
+                    handled = true;
+                }
+            }
+        }
+        return IntPtr.Zero;
+    }
+
+    private void LoadMascotClickSound()
+    {
+        try
+        {
+            using var stream = typeof(MainWindow).Assembly.GetManifestResourceStream("NekoPKG.Assets.mascot_click.wav");
+            if (stream == null) return;
+            using var ms = new MemoryStream();
+            stream.CopyTo(ms);
+            _clickSoundBytes = ms.ToArray();
+            _clickSoundHandle = GCHandle.Alloc(_clickSoundBytes, GCHandleType.Pinned);
+        }
+        catch
+        {
+            _clickSoundBytes = null;
+        }
+    }
 
     private async void Window_Loaded(object sender, RoutedEventArgs e)
     {
@@ -869,7 +1023,6 @@ public partial class MainWindow : Window
         {
             TxtDiagSummary.Text = T("Diag.NotReady");
             TxtDiagLog.Text = "";
-            TxtDiagDetail.Text = "";
             TxtDiagBadge.Text = T("Settings.Env.Badge.Scanning");
             DiagBadge.SetResourceReference(Border.BackgroundProperty, "DiagErrorBgBrush");
             TxtDiagBadge.SetResourceReference(TextBlock.ForegroundProperty, "DiagErrorTextBrush");
@@ -894,20 +1047,22 @@ public partial class MainWindow : Window
             _scan.SceneCount,
             _scan.ManualOverrideUsed ? T("Diag.ManualSuffix") : ""));
         TxtDiagSummary.Text = sb.ToString().TrimEnd();
-
-        var detail = new StringBuilder();
-        detail.AppendLine(T("Diag.Detail.SteamRoots"));
-        if (_scan.SteamRoots.Count == 0) detail.AppendLine("  " + T("Diag.None"));
-        foreach (var r in _scan.SteamRoots) detail.AppendLine("  · " + r);
-        detail.AppendLine(T("Diag.Detail.Libraries"));
-        if (_scan.Libraries.Count == 0) detail.AppendLine("  " + T("Diag.None"));
-        foreach (var l in _scan.Libraries) detail.AppendLine("  · " + l);
-        detail.AppendLine(T("Diag.Detail.Workshops"));
-        if (_scan.WorkshopPaths.Count == 0) detail.AppendLine("  " + T("Diag.None"));
-        foreach (var w in _scan.WorkshopPaths) detail.AppendLine("  · " + w);
-        TxtDiagDetail.Text = detail.ToString().TrimEnd();
-
         TxtDiagLog.Text = string.Join("\n", _scan.Logs);
+    }
+
+    private void CopyDiagSummary_Click(object sender, RoutedEventArgs e)
+    {
+        string text = TxtDiagSummary.Text?.Trim() ?? "";
+        if (string.IsNullOrEmpty(text)) return;
+        try
+        {
+            Clipboard.SetDataObject(text, true);
+            ShowToast(T("Toast.DiagCopied"), false);
+        }
+        catch
+        {
+            ShowToast(T("Toast.CopyFailed"), false);
+        }
     }
 
     // ===================== 筛选与搜索 =====================
@@ -2270,6 +2425,19 @@ public partial class MainWindow : Window
     private void ExportDiagnostics_Click(object sender, RoutedEventArgs e)
     {
         ExportDiagnosticsInteractive();
+    }
+
+    private void OpenLocalDataFolder_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            Directory.CreateDirectory(AppSettings.SettingsDirectory);
+            OpenFolder(AppSettings.SettingsDirectory);
+        }
+        catch (Exception ex)
+        {
+            ShowToast(F("Toast.OpenDataFailed", ex.Message), false);
+        }
     }
 
     private void ExportDiagnosticsInteractive()

@@ -26,24 +26,10 @@
     <Grid Background="{DynamicResource WindowBackgroundBrush}">
         <!-- 背景渐变由 WindowBackgroundBrush 提供（浅色/深色自动切换） -->
 
-        <!-- 装饰光斑 -->
+        <!-- 装饰光斑（颜色随浅色/深色主题切换） -->
         <Canvas IsHitTestVisible="False" ClipToBounds="True">
-            <Ellipse Canvas.Right="-140" Canvas.Top="-170" Width="460" Height="460" Opacity="0.55">
-                <Ellipse.Fill>
-                    <RadialGradientBrush>
-                        <GradientStop Color="#66EC4899" Offset="0"/>
-                        <GradientStop Color="#00EC4899" Offset="1"/>
-                    </RadialGradientBrush>
-                </Ellipse.Fill>
-            </Ellipse>
-            <Ellipse Canvas.Left="140" Canvas.Bottom="-220" Width="460" Height="460" Opacity="0.5">
-                <Ellipse.Fill>
-                    <RadialGradientBrush>
-                        <GradientStop Color="#557C3AED" Offset="0"/>
-                        <GradientStop Color="#007C3AED" Offset="1"/>
-                    </RadialGradientBrush>
-                </Ellipse.Fill>
-            </Ellipse>
+            <Ellipse Canvas.Right="-140" Canvas.Top="-170" Width="460" Height="460" Opacity="0.55" Fill="{DynamicResource WindowGlowPinkBrush}"/>
+            <Ellipse Canvas.Left="140" Canvas.Bottom="-220" Width="460" Height="460" Opacity="0.5" Fill="{DynamicResource WindowGlowPurpleBrush}"/>
         </Canvas>
 
         <!-- 主布局 -->
@@ -128,14 +114,17 @@
                     </StackPanel>
 
                     <!-- 猫娘吉祥物卡片 -->
-                    <Border Grid.Row="3" Height="198" CornerRadius="20" Background="{DynamicResource MascotCardGradient}" ClipToBounds="True">
+                    <Border Grid.Row="3" Height="226" CornerRadius="20" Background="{DynamicResource MascotCardGradient}" ClipToBounds="True">
                         <Grid>
-                            <Image Source="pack://application:,,,/Assets/neko_mascot.png" Width="170" Height="170"
-                                   Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,-6"/>
-                            <Border HorizontalAlignment="Left" VerticalAlignment="Top" Margin="10,10,0,0"
-                                    Background="{DynamicResource MascotBubbleBackgroundBrush}" CornerRadius="10" Padding="9,4">
+                            <Image Source="pack://application:,,,/Assets/neko_mascot.png" Width="192" Height="192"
+                                   Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,-8"
+                                   RenderOptions.BitmapScalingMode="HighQuality"/>
+                            <Border x:Name="MascotBubble" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="10,10,0,0"
+                                    Background="{DynamicResource MascotBubbleBackgroundBrush}" CornerRadius="10" Padding="9,5"
+                                    Cursor="Hand" ToolTip="{DynamicResource Mascot.ClickHint}" Panel.ZIndex="2"
+                                    MouseLeftButtonUp="MascotBubble_MouseLeftButtonUp">
                                 <TextBlock x:Name="TxtMascotBubble" Text="喵～都帮你找好啦" FontSize="10.5" FontWeight="SemiBold"
-                                           Foreground="{DynamicResource MascotBubbleForegroundBrush}" TextWrapping="Wrap" MaxWidth="150"/>
+                                           Foreground="{DynamicResource MascotBubbleForegroundBrush}" TextWrapping="Wrap" MaxWidth="162"/>
                             </Border>
                         </Grid>
                     </Border>
@@ -172,7 +161,7 @@
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,10,10,0"
                                 shell:WindowChrome.IsHitTestVisibleInChrome="True">
                         <Button Style="{StaticResource WindowButtonStyle}" Content="&#xE921;" ToolTip="{DynamicResource Common.Minimize}" Click="Window_Minimize"/>
-                        <Button Style="{StaticResource WindowButtonStyle}" Content="&#xE922;" ToolTip="{DynamicResource Common.Maximize}" Click="Window_Maximize"/>
+                        <Button x:Name="BtnMaximize" Style="{StaticResource WindowButtonStyle}" Content="&#xE922;" ToolTip="{DynamicResource Common.Maximize}" Click="Window_Maximize"/>
                         <Button Style="{StaticResource WindowCloseButtonStyle}" Content="&#xE8BB;" ToolTip="{DynamicResource Common.Close}" Click="Window_Close"/>
                     </StackPanel>
                 </Grid>
@@ -210,10 +199,7 @@
                                     </Border.OpacityMask>
                                 </Border>
                                 <StackPanel VerticalAlignment="Center" Margin="28,0,28,0" HorizontalAlignment="Left">
-                                    <Border Background="#33FFFFFF" CornerRadius="9" Padding="10,4" HorizontalAlignment="Left">
-                                        <TextBlock Text="{DynamicResource Hero.Badge}" FontSize="10.5" Foreground="White"/>
-                                    </Border>
-                                    <TextBlock Text="{DynamicResource Hero.Title}" FontSize="25" FontWeight="Bold" Foreground="White" Margin="0,8,0,0"/>
+                                    <TextBlock Text="{DynamicResource Hero.Title}" FontSize="25" FontWeight="Bold" Foreground="White"/>
                                     <TextBlock Text="{DynamicResource Hero.Subtitle}" FontSize="12.5" Foreground="#F4EAFF" Margin="0,4,0,0"/>
                                     <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
                                         <Border Background="#38FFFFFF" CornerRadius="10" Padding="10,4" Margin="0,0,8,0">
@@ -646,7 +632,6 @@
                         </Grid.RowDefinitions>
                         <StackPanel Grid.Row="0">
                             <TextBlock Text="{DynamicResource Pkg.Title}" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource Ink}"/>
-                            <TextBlock Text="{DynamicResource Pkg.Subtitle}" FontSize="12.5" Foreground="{DynamicResource Muted}" Margin="0,4,0,0"/>
                         </StackPanel>
 
                         <Grid Grid.Row="1" Margin="0,16,0,0">
@@ -831,7 +816,6 @@
                         </Grid.RowDefinitions>
                         <StackPanel Grid.Row="0">
                             <TextBlock Text="{DynamicResource Settings.Title}" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource Ink}"/>
-                            <TextBlock Text="{DynamicResource Settings.Subtitle}" FontSize="12.5" Foreground="{DynamicResource Muted}" Margin="0,4,0,0"/>
                         </StackPanel>
 
                         <ScrollViewer Grid.Row="1" Margin="0,14,4,0" VerticalScrollBarVisibility="Auto">
@@ -840,14 +824,15 @@
                                 <Border Style="{StaticResource CardBorder}" Padding="18" Margin="0,0,0,14" CornerRadius="20">
                                     <StackPanel>
                                         <Grid>
-                                            <TextBlock Text="{DynamicResource Settings.Env.Title}" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource Ink}"/>
-                                            <Border x:Name="DiagBadge" HorizontalAlignment="Right" CornerRadius="9" Padding="10,4" Background="{DynamicResource DiagSuccessBgBrush}">
-                                                <TextBlock x:Name="TxtDiagBadge" Text="{DynamicResource Settings.Env.Badge.Scanning}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource DiagSuccessTextBrush}"/>
-                                            </Border>
+                                            <TextBlock Text="{DynamicResource Settings.Env.Title}" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource Ink}" VerticalAlignment="Center"/>
+                                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                                <Button x:Name="BtnCopyDiagSummary" Style="{StaticResource GhostButton}" Content="{DynamicResource Common.Copy}" FontSize="11.5" Padding="9,4" Margin="0,0,8,0" Click="CopyDiagSummary_Click"/>
+                                                <Border x:Name="DiagBadge" CornerRadius="9" Padding="10,4" Background="{DynamicResource DiagSuccessBgBrush}">
+                                                    <TextBlock x:Name="TxtDiagBadge" Text="{DynamicResource Settings.Env.Badge.Scanning}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource DiagSuccessTextBrush}"/>
+                                                </Border>
+                                            </StackPanel>
                                         </Grid>
-                                        <TextBlock x:Name="TxtDiagSummary" Text="{DynamicResource Settings.Env.Summary.Waiting}" FontSize="12.5" Foreground="{DynamicResource InkSoft}" TextWrapping="Wrap" Margin="0,10,0,0"/>
-                                        <TextBox x:Name="TxtDiagDetail" Style="{StaticResource LogBox}" Height="128" Margin="0,12,0,0"
-                                                 Text="{DynamicResource Settings.Env.Detail.Placeholder}"/>
+                                        <TextBlock x:Name="TxtDiagSummary" Text="{DynamicResource Settings.Env.Summary.Waiting}" FontSize="12.5" Foreground="{DynamicResource InkSoft}" TextWrapping="Wrap" Margin="0,10,0,0" LineHeight="20"/>
                                     </StackPanel>
                                 </Border>
 
@@ -897,20 +882,16 @@
                                         </StackPanel>
                                     </Border>
 
-                                    <!-- 引擎与关于 -->
+                                    <!-- 引擎与组件 -->
                                     <Border Grid.Column="2" Style="{StaticResource CardBorder}" Padding="18" CornerRadius="20">
                                         <StackPanel>
                                             <TextBlock Text="{DynamicResource Settings.Engine.Title}" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource Ink}"/>
                                             <TextBlock x:Name="TxtEngineStatus" Text="{DynamicResource Settings.Engine.Checking}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryDark}" TextWrapping="Wrap" Margin="0,10,0,0"/>
                                             <TextBlock x:Name="TxtEnginePath" Text="" FontSize="11.5" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,4,0,0"/>
                                             <TextBlock x:Name="TxtThirdPartyMeta" Text="" FontSize="11" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,4,0,0"/>
-                                            <TextBlock FontSize="11.5" Foreground="{DynamicResource InkSoft}" TextWrapping="Wrap" Margin="0,10,0,0" LineHeight="18"
-                                                       Text="{DynamicResource Settings.Engine.Desc}"/>
                                             <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
-                                                <Button x:Name="BtnViewEula" Style="{StaticResource SecondaryButton}" Content="{DynamicResource Settings.Engine.ViewEula}" Click="ShowEula_Click"/>
-                                                <Button x:Name="BtnRecheckEngine" Style="{StaticResource GhostButton}" Content="{DynamicResource Settings.Engine.Recheck}" Margin="6,0,0,0" Click="RecheckEngine_Click"/>
+                                                <Button x:Name="BtnRecheckEngine" Style="{StaticResource SecondaryButton}" Content="{DynamicResource Settings.Engine.Recheck}" Click="RecheckEngine_Click"/>
                                             </StackPanel>
-                                            <TextBlock x:Name="TxtEulaState" Text="{DynamicResource Settings.Eula.None}" FontSize="11" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,8,0,0"/>
                                         </StackPanel>
                                     </Border>
                                 </Grid>
@@ -957,21 +938,11 @@
                                     </Border>
                                 </Grid>
 
-                                <!-- 检查更新与隐私 -->
+                                <!-- 检查更新 -->
                                 <Border Style="{StaticResource CardBorder}" Padding="18" Margin="0,0,0,14" CornerRadius="20">
                                     <StackPanel>
                                         <TextBlock Text="{DynamicResource Settings.Update.Title}" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource Ink}"/>
                                         <TextBlock x:Name="TxtCurrentVersion" Text="" FontSize="12" Foreground="{DynamicResource InkSoft}" TextWrapping="Wrap" Margin="0,8,0,0"/>
-                                        <TextBlock FontSize="11.5" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,8,0,0" LineHeight="18"
-                                                   Text="{DynamicResource Settings.Update.Bullet1}"/>
-                                        <TextBlock FontSize="11.5" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,2,0,0" LineHeight="18"
-                                                   Text="{DynamicResource Settings.Update.Bullet2}"/>
-                                        <TextBlock FontSize="11.5" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,2,0,0" LineHeight="18"
-                                                   Text="{DynamicResource Settings.Update.Bullet3}"/>
-                                        <TextBlock FontSize="11.5" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,2,0,0" LineHeight="18"
-                                                   Text="{DynamicResource Settings.Update.Bullet4}"/>
-                                        <TextBlock FontSize="11.5" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,2,0,0" LineHeight="18"
-                                                   Text="{DynamicResource Settings.Update.Bullet5}"/>
                                         <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
                                             <Button x:Name="BtnCheckUpdate" Style="{StaticResource PrimaryButton}" Content="{DynamicResource Settings.Update.Check}" Padding="22,9" Click="CheckUpdate_Click"/>
                                             <Button x:Name="BtnOpenRelease" Style="{StaticResource SecondaryButton}" Content="{DynamicResource Common.OpenReleasePage}" Margin="8,0,0,0" Click="OpenReleases_Click"/>
@@ -980,18 +951,33 @@
                                     </StackPanel>
                                 </Border>
 
-                                <!-- 检测日志 -->
+                                <!-- 检测日志与诊断 -->
+                                <Border Style="{StaticResource CardBorder}" Padding="18" Margin="0,0,0,14" CornerRadius="20">
+                                    <StackPanel>
+                                        <Grid>
+                                            <TextBlock Text="{DynamicResource Settings.Log.Title}" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource Ink}" VerticalAlignment="Center"/>
+                                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                                <Button x:Name="BtnExportDiagnostics" Style="{StaticResource SecondaryButton}" Content="{DynamicResource Settings.Diag.Export}" FontSize="11.5" Padding="12,6" Click="ExportDiagnostics_Click"/>
+                                                <Button x:Name="BtnOpenLocalData" Style="{StaticResource SecondaryButton}" Content="{DynamicResource Settings.Diag.OpenDataFolder}" FontSize="11.5" Padding="12,6" Margin="8,0,0,0" Click="OpenLocalDataFolder_Click"/>
+                                            </StackPanel>
+                                        </Grid>
+                                        <TextBox x:Name="TxtDiagLog" Style="{StaticResource LogBox}" Height="160" Margin="0,10,0,0"/>
+                                        <TextBlock Text="{DynamicResource Settings.Diag.Hint}" FontSize="11" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,10,0,0"/>
+                                        <TextBlock x:Name="TxtDiagExportStatus" Text="" FontSize="11.5" Foreground="{DynamicResource InkSoft}" TextWrapping="Wrap" Margin="0,5,0,0"/>
+                                    </StackPanel>
+                                </Border>
+
+                                <!-- 协议与法律声明 -->
                                 <Border Style="{StaticResource CardBorder}" Padding="18" Margin="0,0,0,6" CornerRadius="20">
                                     <StackPanel>
-                                        <TextBlock Text="{DynamicResource Settings.Log.Title}" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource Ink}"/>
-                                        <TextBox x:Name="TxtDiagLog" Style="{StaticResource LogBox}" Height="180" Margin="0,10,0,0"/>
-                                        <Grid Margin="0,12,0,0">
-                                            <StackPanel VerticalAlignment="Center" Margin="0,0,170,0">
-                                                <TextBlock Text="{DynamicResource Settings.Diag.Hint}" FontSize="11" Foreground="{DynamicResource Muted}" TextWrapping="Wrap"/>
-                                                <TextBlock x:Name="TxtDiagExportStatus" Text="" FontSize="11.5" Foreground="{DynamicResource InkSoft}" TextWrapping="Wrap" Margin="0,5,0,0"/>
-                                            </StackPanel>
-                                            <Button x:Name="BtnExportDiagnostics" Style="{StaticResource SecondaryButton}" Content="{DynamicResource Settings.Diag.Export}" HorizontalAlignment="Right" VerticalAlignment="Center" Click="ExportDiagnostics_Click"/>
-                                        </Grid>
+                                        <TextBlock Text="{DynamicResource Settings.Legal.Title}" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource Ink}"/>
+                                        <TextBlock Text="{DynamicResource Settings.Legal.Subtitle}" FontSize="11.5" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,5,0,0"/>
+                                        <UniformGrid Columns="2" Margin="0,12,0,0">
+                                            <Button x:Name="BtnLegalEula" Style="{StaticResource SecondaryButton}" Content="{DynamicResource Settings.Legal.Eula}" Padding="12,10" Margin="0,0,6,8" Click="ShowEula_Click"/>
+                                            <Button x:Name="BtnLegalDisclaimer" Style="{StaticResource SecondaryButton}" Content="{DynamicResource Settings.Legal.Disclaimer}" Padding="12,10" Margin="6,0,0,8" Click="ShowDisclaimer_Click"/>
+                                            <Button x:Name="BtnLegalOpenSource" Style="{StaticResource SecondaryButton}" Content="{DynamicResource Settings.Legal.OpenSource}" Padding="12,10" Margin="0,0,6,0" Click="ShowOpenSource_Click"/>
+                                            <Button x:Name="BtnLegalPrivacy" Style="{StaticResource SecondaryButton}" Content="{DynamicResource Settings.Legal.Privacy}" Padding="12,10" Margin="6,0,0,0" Click="ShowPrivacy_Click"/>
+                                        </UniformGrid>
                                     </StackPanel>
                                 </Border>
                             </StackPanel>
@@ -1015,22 +1001,8 @@
         <Grid x:Name="StartupOverlay" Panel.ZIndex="200" Background="{DynamicResource WindowBackgroundBrush}"
               Visibility="Collapsed" Cursor="Hand" MouseLeftButtonDown="StartupOverlay_MouseLeftButtonDown">
             <Canvas IsHitTestVisible="False" ClipToBounds="True">
-                <Ellipse Canvas.Right="-120" Canvas.Top="-150" Width="420" Height="420" Opacity="0.6">
-                    <Ellipse.Fill>
-                        <RadialGradientBrush>
-                            <GradientStop Color="#66EC4899" Offset="0"/>
-                            <GradientStop Color="#00EC4899" Offset="1"/>
-                        </RadialGradientBrush>
-                    </Ellipse.Fill>
-                </Ellipse>
-                <Ellipse Canvas.Left="100" Canvas.Bottom="-200" Width="440" Height="440" Opacity="0.55">
-                    <Ellipse.Fill>
-                        <RadialGradientBrush>
-                            <GradientStop Color="#557C3AED" Offset="0"/>
-                            <GradientStop Color="#007C3AED" Offset="1"/>
-                        </RadialGradientBrush>
-                    </Ellipse.Fill>
-                </Ellipse>
+                <Ellipse Canvas.Right="-120" Canvas.Top="-150" Width="420" Height="420" Opacity="0.6" Fill="{DynamicResource WindowGlowPinkBrush}"/>
+                <Ellipse Canvas.Left="100" Canvas.Bottom="-200" Width="440" Height="440" Opacity="0.55" Fill="{DynamicResource WindowGlowPurpleBrush}"/>
             </Canvas>
             <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,0,0,24">
                 <Grid x:Name="StartupHero" Opacity="0" RenderTransformOrigin="0.5,0.5">

@@ -67,4 +67,16 @@ public static class NekoLines
         }
         return (pool[pick], pick);
     }
+
+    /// <summary>按顺序切换到下一条台词（用于点击气泡时逐条切换）。</summary>
+    public static (string Text, int Index) Next(int currentIndex, string? language = null)
+    {
+        bool english = string.Equals(LocalizationService.Normalize(language ?? LocalizationService.CurrentLanguage),
+            LocalizationService.English, StringComparison.OrdinalIgnoreCase);
+        string[] pool = english ? EnglishLines : Lines;
+        int count = pool.Length;
+        if (count == 0) return (english ? "Nya~" : "喵～", -1);
+        int next = currentIndex < 0 || currentIndex >= count ? 0 : (currentIndex + 1) % count;
+        return (pool[next], next);
+    }
 }

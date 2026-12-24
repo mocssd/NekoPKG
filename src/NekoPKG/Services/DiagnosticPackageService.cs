@@ -4,6 +4,7 @@ using System.IO.Compression;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using NekoPKG.Models;
 
 namespace NekoPKG.Services;
@@ -18,9 +19,11 @@ public sealed record DiagnosticContext(
 /// <summary>
 /// 本地诊断包生成服务：把环境、设置、扫描结果、引擎校验、队列与最近提取日志打包为 ZIP。
 /// 全程本地执行，不联网、不上传，不收集壁纸文件或用户选择的 PKG 文件本体。
+/// 导出前自动脱敏：本地路径、用户名与机器名会替换为占位符。
 /// </summary>
 public static class DiagnosticPackageService
 {
+    private const string RedactedPath = "<REDACTED_PATH>";
     private static readonly UTF8Encoding Utf8NoBom = new(false);
 
     private static readonly JsonSerializerOptions JsonOptions = new()
@@ -37,13 +40,15 @@ public static class DiagnosticPackageService
         if (!string.IsNullOrWhiteSpace(directory))
             Directory.CreateDirectory(directory);
 
-        string report = BuildReport(context);
+        var redactor = new DiagnosticRedactor(context);
+        string report = redactor.Redact(BuildReport(context));
         string settingsJson = BuildSettingsJson(context.Settings);
-        string scanLog = BuildScanLog(context.Scan);
+        string scanLog = redactor.Redact(BuildScanLog(context.Scan));
         string extractionLog = ExtractionLogBuffer.Dump();
         if (string.IsNullOrWhiteSpace(extractionLog))
             extractionLog = "(no extraction log entries)" + Environment.NewLine;
-        string queueText = BuildQueueText(context);
+        extractionLog = redactor.Redact(extractionLog);
+        string queueText = redactor.Redact(BuildQueueText(context));
         string readme = LocalizationService.T("Settings.Diag.Hint") + Environment.NewLine;
 
         string tempPath = zipPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
@@ -77,7 +82,27 @@ public static class DiagnosticPackageService
     }
 
     private static string BuildSettingsJson(AppSettings settings)
-        => JsonSerializer.Serialize(settings, JsonOptions);
+    {
+        var snapshot = new AppSettings
+        {
+            OutputDirectory = RedactSettingPath(settings.OutputDirectory),
+            OnlyImages = settings.OnlyImages,
+            CustomWallpaperPath = RedactSettingPath(settings.CustomWallpaperPath),
+            WindowWidth = settings.WindowWidth,
+            WindowHeight = settings.WindowHeight,
+            EulaAcceptedVersion = settings.EulaAcceptedVersion,
+            EulaAcceptedAt = settings.EulaAcceptedAt,
+            ThemeMode = settings.ThemeMode,
+            Language = settings.Language,
+            EnableStartupAnimation = settings.EnableStartupAnimation,
+            LastNekoLineIndex = settings.LastNekoLineIndex,
+            LastVideoExportDirectory = RedactSettingPath(settings.LastVideoExportDirectory)
+        };
+        return JsonSerializer.Serialize(snapshot, JsonOptions);
+    }
+
+    private static string RedactSettingPath(string? path)
+        => string.IsNullOrWhiteSpace(path) ? "" : RedactedPath;
 
     private static string BuildScanLog(ScanResult? scan)
     {
@@ -234,5 +259,106 @@ public static class DiagnosticPackageService
         sb.AppendLine("- queue.txt");
         sb.AppendLine("- extraction.log");
         return sb.ToString();
+    }
+
+    /// <summary>
+    /// 诊断包脱敏器：替换已知本地路径、通用 Windows/UNC 绝对路径、用户名与机器名。
+    /// </summary>
+    private sealed class DiagnosticRedactor
+    {
+        private static readonly Regex AbsolutePathRegex = new(
+            @"(?<![A-Za-z0-9_])(?:[A-Za-z]:[\\/]|\\\\)[^\r\n""<>|?*;；：]+?(?=$|[\r\n;；：]| · | -> )",
+            RegexOptions.Compiled);
+
+        private readonly List<string> _paths = new();
+        private readonly List<(string Value, string Token)> _identifiers = new();
+
+        public DiagnosticRedactor(DiagnosticContext context)
+        {
+            AddPath(context.Settings.OutputDirectory);
+            AddPath(context.Settings.CustomWallpaperPath);
+            AddPath(context.Settings.LastVideoExportDirectory);
+
+            if (context.Scan != null)
+            {
+                AddPath(context.Scan.ShortSteamRoot);
+                AddPath(context.Scan.WallpaperEnginePath);
+                foreach (var p in context.Scan.SteamRoots) AddPath(p);
+                foreach (var p in context.Scan.Libraries) AddPath(p);
+                foreach (var p in context.Scan.WorkshopPaths) AddPath(p);
+            }
+
+            if (context.Engine != null)
+                AddPath(context.Engine.FilePath);
+
+            foreach (var job in context.Jobs)
+            {
+                AddPath(job.InputPath);
+                AddPath(job.OutputDirectory);
+            }
+            foreach (var failure in context.Failures)
+            {
+                AddPath(failure.InputPath);
+                AddPath(failure.OutputDirectory);
+            }
+
+            _paths = _paths
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .OrderByDescending(p => p.Length)
+                .ToList();
+
+            AddIdentifier(Environment.UserName, "<USER>");
+            AddIdentifier(Environment.MachineName, "<HOST>");
+            string domain = Environment.UserDomainName;
+            if (!string.IsNullOrWhiteSpace(domain) &&
+                !string.Equals(domain, Environment.MachineName, StringComparison.OrdinalIgnoreCase) &&
+                !string.Equals(domain, "WORKGROUP", StringComparison.OrdinalIgnoreCase))
+                AddIdentifier(domain, "<HOST>");
+        }
+
+        public string Redact(string? text)
+        {
+            if (string.IsNullOrEmpty(text)) return text ?? "";
+            string result = text;
+            foreach (var path in _paths)
+            {
+                result = Regex.Replace(
+                    result,
+                    Regex.Escape(path) + @"(?![\\/A-Za-z0-9._-])",
+                    RedactedPath,
+                    RegexOptions.IgnoreCase);
+            }
+
+            result = AbsolutePathRegex.Replace(result, RedactedPath);
+
+            foreach (var (value, token) in _identifiers)
+            {
+                result = Regex.Replace(
+                    result,
+                    $@"(?<![A-Za-z0-9_]){Regex.Escape(value)}(?![A-Za-z0-9_])",
+                    token,
+                    RegexOptions.IgnoreCase);
+            }
+            return result;
+        }
+
+        private void AddPath(string? path)
+        {
+            if (string.IsNullOrWhiteSpace(path)) return;
+            string trimmed = path.Trim();
+            if (trimmed.Length >= 4)
+                _paths.Add(trimmed);
+            string noTail = trimmed.TrimEnd('\\', '/');
+            if (noTail.Length >= 4 && !string.Equals(noTail, trimmed, StringComparison.Ordinal))
+                _paths.Add(noTail);
+        }
+
+        private void AddIdentifier(string? value, string token)
+        {
+            if (string.IsNullOrWhiteSpace(value)) return;
+            string trimmed = value.Trim();
+            if (trimmed.Length >= 2)
+                _identifiers.Add((trimmed, token));
+        }
     }
 }

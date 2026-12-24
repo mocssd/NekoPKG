@@ -30,6 +30,7 @@
   <ItemGroup>
     <EmbeddedResource Include="Localization\zh-CN.json" LogicalName="NekoPKG.Localization.zh-CN.json" />
     <EmbeddedResource Include="Localization\en-US.json" LogicalName="NekoPKG.Localization.en-US.json" />
+    <EmbeddedResource Include="Assets\mascot_click.wav" LogicalName="NekoPKG.Assets.mascot_click.wav" />
   </ItemGroup>
 
   <ItemGroup>

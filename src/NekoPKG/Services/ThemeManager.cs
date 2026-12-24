@@ -94,6 +94,21 @@ public static class ThemeManager
         return brush;
     }
 
+    private static RadialGradientBrush R(string inner, string outer)
+    {
+        var brush = new RadialGradientBrush
+        {
+            Center = new Point(0.5, 0.5),
+            GradientOrigin = new Point(0.5, 0.5),
+            RadiusX = 0.5,
+            RadiusY = 0.5
+        };
+        brush.GradientStops.Add(new GradientStop((Color)ColorConverter.ConvertFromString(inner), 0));
+        brush.GradientStops.Add(new GradientStop((Color)ColorConverter.ConvertFromString(outer), 1));
+        brush.Freeze();
+        return brush;
+    }
+
     private static Dictionary<string, Brush> Palette(bool dark)
     {
         if (!dark)
@@ -114,6 +129,8 @@ public static class ThemeManager
                 ["HeroGradient"] = G("#5B21B6", "#7C3AED", "#DB2777"),
                 ["MascotCardGradient"] = G("#EFE3FF", "#FFE4F3"),
                 ["WindowBackgroundBrush"] = G("#FBF6FF", "#F5EBFF", "#EBF6FF"),
+                ["WindowGlowPinkBrush"] = R("#66EC4899", "#00EC4899"),
+                ["WindowGlowPurpleBrush"] = R("#557C3AED", "#007C3AED"),
                 ["SidebarBackgroundBrush"] = B("#C9FFFFFF"),
                 ["SidebarBorderBrush"] = B("#E9DDF8"),
                 ["LogoTextBrush"] = B("#3B1E6E"),
@@ -161,62 +178,64 @@ public static class ThemeManager
 
         return new Dictionary<string, Brush>
         {
-            ["Ink"] = B("#F4EDFF"),
-            ["InkSoft"] = B("#D6C7F0"),
-            ["Muted"] = B("#A996C9"),
-            ["Line"] = B("#3A2B58"),
-            ["LineStrong"] = B("#59457F"),
+            ["Ink"] = B("#F3F5FA"),
+            ["InkSoft"] = B("#D2D8E6"),
+            ["Muted"] = B("#98A2B8"),
+            ["Line"] = B("#2E3342"),
+            ["LineStrong"] = B("#424A5E"),
             ["Primary"] = B("#A78BFA"),
-            ["PrimaryDark"] = B("#CDB8FF"),
+            ["PrimaryDark"] = B("#D0C2FF"),
             ["Pink"] = B("#F472B6"),
-            ["SoftPurple"] = B("#2D2048"),
-            ["SoftPink"] = B("#3A1F36"),
+            ["SoftPurple"] = B("#282D3D"),
+            ["SoftPink"] = B("#3A2335"),
             ["PrimaryGradient"] = G("#8B5CF6", "#EC4899"),
-            ["HeroGradient"] = G("#4C1D95", "#7C3AED", "#BE185D"),
-            ["MascotCardGradient"] = G("#3B2A63", "#4A2350"),
-            ["WindowBackgroundBrush"] = G("#120B22", "#17102B", "#1B1238"),
-            ["SidebarBackgroundBrush"] = B("#E61B1230"),
-            ["SidebarBorderBrush"] = B("#49356E"),
-            ["LogoTextBrush"] = B("#F4EDFF"),
-            ["CardBackgroundBrush"] = B("#211638"),
-            ["CardHoverBorderBrush"] = B("#8B6FE0"),
+            ["HeroGradient"] = G("#35275C", "#584096", "#8A3563"),
+            ["MascotCardGradient"] = G("#2B2F40", "#382B3F"),
+            ["WindowBackgroundBrush"] = G("#14161D", "#191C25", "#1D2029"),
+            ["WindowGlowPinkBrush"] = R("#20EC4899", "#00EC4899"),
+            ["WindowGlowPurpleBrush"] = R("#247C3AED", "#007C3AED"),
+            ["SidebarBackgroundBrush"] = B("#E61A1D26"),
+            ["SidebarBorderBrush"] = B("#2E3342"),
+            ["LogoTextBrush"] = B("#F3F5FA"),
+            ["CardBackgroundBrush"] = B("#222632"),
+            ["CardHoverBorderBrush"] = B("#8B7FD4"),
             ["SelectedBorderBrush"] = B("#A78BFA"),
-            ["InputBackgroundBrush"] = B("#2A1D45"),
-            ["ChipBackgroundBrush"] = B("#2A1D45"),
-            ["ChipBorderBrush"] = B("#4A376E"),
-            ["CheckBoxBackgroundBrush"] = B("#2A1D45"),
-            ["PlaceholderTextBrush"] = B("#9C8BBE"),
-            ["MascotBubbleBackgroundBrush"] = B("#E62A1D45"),
-            ["MascotBubbleForegroundBrush"] = B("#E9DDFF"),
-            ["BusyOverlayBrush"] = B("#D9140C26"),
-            ["DropZoneStrokeBrush"] = B("#7C5FC9"),
-            ["ToastBackgroundBrush"] = B("#0F0A1E"),
+            ["InputBackgroundBrush"] = B("#292E3B"),
+            ["ChipBackgroundBrush"] = B("#292E3B"),
+            ["ChipBorderBrush"] = B("#3F4658"),
+            ["CheckBoxBackgroundBrush"] = B("#292E3B"),
+            ["PlaceholderTextBrush"] = B("#8C95A8"),
+            ["MascotBubbleBackgroundBrush"] = B("#E62A2F3D"),
+            ["MascotBubbleForegroundBrush"] = B("#F3EEFF"),
+            ["BusyOverlayBrush"] = B("#D914161D"),
+            ["DropZoneStrokeBrush"] = B("#8A78D6"),
+            ["ToastBackgroundBrush"] = B("#12141B"),
             ["ToastForegroundBrush"] = B("#FFFFFF"),
-            ["ToolTipBackgroundBrush"] = B("#0F0A1E"),
-            ["NavHoverBackgroundBrush"] = B("#2D2048"),
-            ["GhostHoverBackgroundBrush"] = B("#342452"),
-            ["WindowCloseHoverBackgroundBrush"] = B("#5A1E2A"),
+            ["ToolTipBackgroundBrush"] = B("#12141B"),
+            ["NavHoverBackgroundBrush"] = B("#2B3040"),
+            ["GhostHoverBackgroundBrush"] = B("#303647"),
+            ["WindowCloseHoverBackgroundBrush"] = B("#4A2530"),
             ["WindowCloseHoverForegroundBrush"] = B("#FCA5A5"),
-            ["ScrollThumbBrush"] = B("#5E4B86"),
-            ["ProgressTrackBrush"] = B("#342452"),
-            ["DialogBackgroundBrush"] = B("#180F2D"),
-            ["DialogBorderBrush"] = B("#49356E"),
-            ["AgreeRowBrush"] = B("#2D2048"),
-            ["SuccessBgBrush"] = B("#123527"),
-            ["SuccessBorderBrush"] = B("#1F6B4A"),
+            ["ScrollThumbBrush"] = B("#4D556A"),
+            ["ProgressTrackBrush"] = B("#2D3342"),
+            ["DialogBackgroundBrush"] = B("#181B24"),
+            ["DialogBorderBrush"] = B("#353B4D"),
+            ["AgreeRowBrush"] = B("#282D3B"),
+            ["SuccessBgBrush"] = B("#12332A"),
+            ["SuccessBorderBrush"] = B("#1E6A4C"),
             ["SuccessTextBrush"] = B("#6EE7B7"),
-            ["DangerBgBrush"] = B("#3B1722"),
+            ["DangerBgBrush"] = B("#3A1B25"),
             ["DangerBorderBrush"] = B("#7F2A3D"),
             ["DangerTextBrush"] = B("#FCA5A5"),
-            ["DiagSuccessBgBrush"] = B("#123527"),
+            ["DiagSuccessBgBrush"] = B("#12332A"),
             ["DiagSuccessTextBrush"] = B("#6EE7B7"),
-            ["DiagErrorBgBrush"] = B("#3B1722"),
+            ["DiagErrorBgBrush"] = B("#3A1B25"),
             ["DiagErrorTextBrush"] = B("#FCA5A5"),
             ["StatusSuccessBrush"] = B("#4ADE80"),
             ["StatusWarningBrush"] = B("#FBBF24"),
             ["StatusErrorBrush"] = B("#F87171"),
             ["StatusInfoBrush"] = B("#C4B5FD"),
-            ["InfoTextBrush"] = B("#CDB8FF")
+            ["InfoTextBrush"] = B("#D0C2FF")
         };
     }
 }
