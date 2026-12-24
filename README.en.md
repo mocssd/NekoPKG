@@ -1,6 +1,6 @@
 # NekoPKG Catgirl Wallpaper Workshop
 
-[简体中文](README.md) | [English](README.en.md)
+[简体中文](https://github.com/mocssd/NekoPKG/blob/main/README.md) | [English](https://github.com/mocssd/NekoPKG/blob/main/README.en.md)
 
 NekoPKG is a Windows desktop utility for scanning Wallpaper Engine Workshop wallpapers and extracting their assets through the third-party `RePKG.exe`. The GUI, detection logic and wrapper are original implementations; the core unpacking engine is provided by NotScuffed under the MIT License.
 
@@ -12,7 +12,7 @@ Current version: **v1.4.0**
 
 Defaults to the Scene category. Click cards to multi-select; the bottom bar offers "Add to queue", "Import to editor" and "Extract images".
 
-![Wallpaper Library](screenshots/wallpaper-library-en.png)
+![Wallpaper Library](https://raw.githubusercontent.com/mocssd/NekoPKG/main/screenshots/wallpaper-library-en.png)
 
 #### Video Library
 
@@ -20,19 +20,19 @@ Video wallpapers are shown in the same card grid without launching a player. Cli
 
 | Video Library | Multi-select |
 | --- | --- |
-| ![Video Library](screenshots/video-library-en.png) | ![Multi-select](screenshots/video-multiselect-en.png) |
+| ![Video Library](https://raw.githubusercontent.com/mocssd/NekoPKG/main/screenshots/video-library-en.png) | ![Multi-select](https://raw.githubusercontent.com/mocssd/NekoPKG/main/screenshots/video-multiselect-en.png) |
 
 #### Extraction Queue
 
 Select wallpapers in the library and click "Add to queue", then start them sequentially on the Extraction Queue page. Per-item and overall progress, cancel, retry failed items and clear finished entries are all available here.
 
-![Extraction Queue](screenshots/batch-queue-en.png)
+![Extraction Queue](https://raw.githubusercontent.com/mocssd/NekoPKG/main/screenshots/batch-queue-en.png)
 
 #### Settings & Diagnostics
 
 Appearance theme, UI language, startup animation toggle, update checks, copyable environment summary, diagnostic export and legal document buttons live here; the bottom row provides "Terms of Use", "Disclaimer", "Open Source Licenses" and "Privacy Policy" for reading the full texts at any time.
 
-![Settings & Diagnostics](screenshots/settings-en.png)
+![Settings & Diagnostics](https://raw.githubusercontent.com/mocssd/NekoPKG/main/screenshots/settings-en.png)
 
 ### Features
 

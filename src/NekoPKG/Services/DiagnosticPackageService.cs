@@ -267,8 +267,12 @@ public static class DiagnosticPackageService
     private sealed class DiagnosticRedactor
     {
         private static readonly Regex AbsolutePathRegex = new(
-            @"(?<![A-Za-z0-9_])(?:[A-Za-z]:[\\/]|\\\\)[^\r\n""<>|?*;；：]+?(?=$|[\r\n;；：]| · | -> )",
+            @"(?<![A-Za-z0-9_])(?:[A-Za-z]:[\\/]|\\\\)[^\r\n""<>|?*;；：]+?(?=$|[\r\n;；：|]| · | \| | -> )",
             RegexOptions.Compiled);
+
+        private static readonly Regex LogPathRegex = new(
+            @"(?<!\S)(?:in|out)=(?<path>[^|]+?)(?=\s+\|\s+|$)",
+            RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
         private readonly List<string> _paths = new();
         private readonly List<(string Value, string Token)> _identifiers = new();
@@ -300,6 +304,14 @@ public static class DiagnosticPackageService
             {
                 AddPath(failure.InputPath);
                 AddPath(failure.OutputDirectory);
+            }
+
+            // 队列清理只移除 _jobs，不会清空 ExtractionLogBuffer；从日志中收集已出现过的路径，
+            // 避免已清理任务/取消任务的路径失去已知路径替换。
+            foreach (string line in ExtractionLogBuffer.Dump().Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                foreach (Match match in LogPathRegex.Matches(line))
+                    AddPath(match.Groups["path"].Value);
             }
 
             _paths = _paths

@@ -1,6 +1,6 @@
 # NekoPKG 猫娘壁纸工坊
 
-[简体中文](README.md) | [English](README.en.md)
+[简体中文](https://github.com/mocssd/NekoPKG/blob/main/README.md) | [English](https://github.com/mocssd/NekoPKG/blob/main/README.en.md)
 
 NekoPKG 是一个 Windows 桌面工具，用于扫描 Wallpaper Engine 创意工坊壁纸，并通过第三方 `RePKG.exe` 提取壁纸资源。界面与检测逻辑均为原创实现，核心解包功能由 NotScuffed 的 MIT 开源组件提供。
 
@@ -12,7 +12,7 @@ NekoPKG 是一个 Windows 桌面工具，用于扫描 Wallpaper Engine 创意工
 
 默认分类为「场景」，连续点击卡片即可多选；底部操作栏提供「加入队列」「导入壁纸编辑器」与「提取图片」。
 
-![壁纸库](screenshots/wallpaper-library-zh.png)
+![壁纸库](https://raw.githubusercontent.com/mocssd/NekoPKG/main/screenshots/wallpaper-library-zh.png)
 
 #### 视频库
 
@@ -20,19 +20,19 @@ NekoPKG 是一个 Windows 桌面工具，用于扫描 Wallpaper Engine 创意工
 
 | 视频库卡片网格 | 点击多选 |
 | --- | --- |
-| ![视频库卡片网格](screenshots/video-library-zh.png) | ![视频多选](screenshots/video-multiselect-zh.png) |
+| ![视频库卡片网格](https://raw.githubusercontent.com/mocssd/NekoPKG/main/screenshots/video-library-zh.png) | ![视频多选](https://raw.githubusercontent.com/mocssd/NekoPKG/main/screenshots/video-multiselect-zh.png) |
 
 #### 批量队列
 
 在壁纸库选择壁纸后点击「加入队列」，到「提取队列」按顺序执行；页面显示当前项与总体进度，并支持取消、重试失败项与清理已完成项。
 
-![批量队列](screenshots/batch-queue-zh.png)
+![批量队列](https://raw.githubusercontent.com/mocssd/NekoPKG/main/screenshots/batch-queue-zh.png)
 
 #### 设置与诊断
 
 外观主题、界面语言、启动动画开关、更新检查、环境检测摘要复制、诊断包导出与法律文档入口集中在此；底部提供「使用许可」「免责声明」「开源许可」「隐私协议」四个按钮，正文随时可查看。
 
-![设置与诊断](screenshots/settings-zh.png)
+![设置与诊断](https://raw.githubusercontent.com/mocssd/NekoPKG/main/screenshots/settings-zh.png)
 
 ### 主要功能
 
